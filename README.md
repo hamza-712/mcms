@@ -316,4 +316,4 @@ docker-compose down -v              # Stop + wipe all data
 
 ## License
 
-Confidential — Meezan Travel & Courier Ltd. All rights reserved.
+MIT OpenSource License. All rights reserved.
