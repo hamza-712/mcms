@@ -1,6 +1,6 @@
-# Meezan Cargo Management System (MCMS)
+# Cargo Management System (MCMS)
 
-A comprehensive Django-based cargo and courier management platform built for **Meezan Travel & Courier Ltd** — covering domestic delivery operations, fleet management, client accounts, payroll, and financial reporting.
+A comprehensive Django-based cargo and courier management platform built for **Cargo Management System** — covering domestic delivery operations, fleet management, client accounts, payroll, and financial reporting.
 
 ---
 
