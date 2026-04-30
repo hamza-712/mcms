@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+.ledger-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; }
+.ledger-table { font-size:.83rem; }
+.ledger-table thead th { font-size:.7rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; }
+.money { font-variant-numeric:tabular-nums; font-weight:600; }
+.balance-pos { color:#2fb344; }
+.balance-neg { color:#d63939; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-xl py-3">
+  <div class="d-flex align-items-center mb-3">
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0">
+      <i class="ti ti-building me-1 text-blue"></i>{{ title }}
+    </h2>
+    <div class="ms-auto d-flex gap-2">
+      <a href="{% url 'operations:accounts_summary' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="ti ti-chart-bar me-1"></i>P&L Summary
+      </a>
+    </div>
+  </div>
+
+  <div class="ledger-card">
+    <div class="table-responsive">
+      <table class="table table-hover ledger-table mb-0">
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Code</th>
+            <th class="text-end">Jobs Invoiced</th>
+            <th class="text-end">Payments Received</th>
+            <th class="text-end">Outstanding (they owe us)</th>
+            <th class="text-end">Van Hire Owed (we owe them)</th>
+            <th class="text-end">Net Position</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in summary %}
+        <tr>
+          <td><strong>{{ row.client.name }}</strong></td>
+          <td><span class="badge bg-blue-lt text-blue rounded-pill px-2">{{ row.client.code }}</span></td>
+          <td class="text-end money">£{{ row.invoiced|floatformat:2 }}</td>
+          <td class="text-end money text-muted">£{{ row.received|floatformat:2 }}</td>
+          <td class="text-end money {% if row.outstanding > 0 %}balance-pos{% else %}text-muted{% endif %}">
+            £{{ row.outstanding|floatformat:2 }}
+          </td>
+          <td class="text-end money {% if row.hire_balance > 0 %}balance-neg{% else %}text-muted{% endif %}">
+            £{{ row.hire_balance|floatformat:2 }}
+          </td>
+          <td class="text-end money {% if row.net >= 0 %}balance-pos{% else %}balance-neg{% endif %}">
+            <strong>£{{ row.net|floatformat:2 }}</strong>
+          </td>
+          <td class="text-end">
+            <a href="{% url 'operations:client_detail' row.client.pk %}" class="btn btn-xs btn-outline-secondary py-0 px-2">
+              <i class="ti ti-eye" style="font-size:.75rem"></i> View
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" class="text-center text-muted py-4">No clients set up yet.</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mt-2 text-muted" style="font-size:.74rem;">
+    <strong>Outstanding</strong> = total jobs invoiced − payments received.
+    <strong>Van Hire Owed</strong> = total van hire costs incurred − payments made.
+    <strong>Net</strong> = outstanding − van hire owed (positive = client owes us overall).
+  </div>
+</div>
+{% endblock %}

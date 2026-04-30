@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="container-xl py-3">
+  <div class="d-flex align-items-center mb-3 gap-2">
+    <a href="{% url 'operations:payroll_list' %}" class="btn btn-sm btn-outline-secondary"><i class="ti ti-arrow-left me-1"></i>Back</a>
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0">{{ title }}</h2>
+  </div>
+  <div class="card" style="max-width:520px">
+    <div class="card-body">
+      <p class="text-muted mb-3" style="font-size:.82rem;">
+        After creating the period, the system will automatically count each driver's job days from completed job records and suggest wages. You can then adjust and confirm each entry.
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-2"><label class="form-label mb-1" style="font-size:.72rem;text-transform:uppercase;color:#6c757d">Period Label</label>{{ form.label }}</div>
+        <div class="row g-2 mb-2">
+          <div class="col"><label class="form-label mb-1" style="font-size:.72rem;text-transform:uppercase;color:#6c757d">Start Date</label>{{ form.start_date }}</div>
+          <div class="col"><label class="form-label mb-1" style="font-size:.72rem;text-transform:uppercase;color:#6c757d">End Date</label>{{ form.end_date }}</div>
+        </div>
+        <div class="mb-3"><label class="form-label mb-1" style="font-size:.72rem;text-transform:uppercase;color:#6c757d">Notes</label>{{ form.notes }}</div>
+        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="ti ti-wand me-1"></i>Create & Auto-Fill from Job Records</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

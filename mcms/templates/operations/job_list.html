@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+.filter-bar { background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:.8rem 1rem; margin-bottom:1rem; }
+.filter-bar .form-select, .filter-bar .form-control { font-size:.8rem; }
+.jobs-table  { font-size:.82rem; }
+.jobs-table thead th { font-size:.7rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; }
+.jobs-table tbody tr:hover { background:#f8f9fb; }
+.money       { font-variant-numeric:tabular-nums; }
+.totals-bar  { background:#f8f9fb; border:1px solid #dee2e6; border-radius:6px; padding:.5rem 1rem;
+               font-size:.82rem; display:flex; gap:2rem; flex-wrap:wrap; margin-bottom:1rem; }
+.totals-bar strong { font-size:.95rem; }
+.badge-service { background:#dbeafe; color:#1d4ed8; }
+.badge-vanhire { background:#fef9c3; color:#92400e; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-xl py-3">
+
+  <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0">
+      <i class="ti ti-list-check me-1 text-blue"></i>{{ title }}
+    </h2>
+    <div class="ms-auto d-flex flex-wrap gap-2">
+      <a href="{% url 'operations:export_jobs_csv' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}"
+         class="btn btn-sm btn-outline-secondary">
+        <i class="ti ti-file-text me-1"></i>Export CSV
+      </a>
+      <a href="{% url 'operations:export_jobs_excel' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}"
+         class="btn btn-sm btn-outline-success">
+        <i class="ti ti-file-export me-1"></i>Export Excel
+      </a>
+      <a href="{% url 'operations:job_entry' %}" class="btn btn-sm btn-primary">
+        <i class="ti ti-plus me-1"></i>New Job
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <form method="get" class="filter-bar">
+    <div class="row g-2 align-items-end">
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">From</label>
+        <input type="date" name="from" value="{{ filters.from }}" class="form-control form-control-sm" style="width:135px">
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">To</label>
+        <input type="date" name="to" value="{{ filters.to }}" class="form-control form-control-sm" style="width:135px">
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">Client</label>
+        <select name="client" class="form-select form-select-sm" style="width:140px">
+          <option value="">All</option>
+          {% for c in clients %}
+          <option value="{{ c.pk }}" {% if filters.client == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">Vehicle</label>
+        <select name="vehicle" class="form-select form-select-sm" style="width:130px">
+          <option value="">All</option>
+          {% for v in vehicles %}
+          <option value="{{ v.pk }}" {% if filters.vehicle == v.pk|stringformat:'s' %}selected{% endif %}>{{ v.registration }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">Driver</label>
+        <select name="driver" class="form-select form-select-sm" style="width:130px">
+          <option value="">All</option>
+          {% for d in drivers %}
+          <option value="{{ d.pk }}" {% if filters.driver == d.pk|stringformat:'s' %}selected{% endif %}>{{ d.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">Type</label>
+        <select name="job_type" class="form-select form-select-sm" style="width:130px">
+          <option value="">All</option>
+          {% for val, label in job_type_choices %}
+          <option value="{{ val }}" {% if filters.job_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">Status</label>
+        <select name="status" class="form-select form-select-sm" style="width:120px">
+          <option value="">All</option>
+          {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col">
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="Search driver / vehicle / notes…"
+               class="form-control form-control-sm">
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="ti ti-search me-1"></i>Filter</button>
+        <a href="{% url 'operations:job_list' %}" class="btn btn-sm btn-outline-secondary ms-1">Clear</a>
+      </div>
+    </div>
+  </form>
+
+  <!-- Totals -->
+  <div class="totals-bar">
+    <span>Jobs: <strong>{{ totals.job_count|default:0 }}</strong></span>
+    <span>Revenue: <strong class="text-green">£{{ totals.total_revenue|floatformat:2|default:"0.00" }}</strong></span>
+    <span>Van Hire Cost: <strong class="text-red">£{{ totals.total_van_hire|floatformat:2|default:"0.00" }}</strong></span>
+    <span>Net: <strong {% if totals.net_revenue >= 0 %}class="text-green"{% else %}class="text-red"{% endif %}>£{{ totals.net_revenue|floatformat:2 }}</strong></span>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover jobs-table mb-0">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Client</th>
+            <th>Vehicle</th>
+            <th>Driver</th>
+            <th>Sideman</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th class="text-end">Invoice</th>
+            <th class="text-end">Van Hire</th>
+            <th class="text-end">Net</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for job in jobs %}
+        <tr>
+          <td class="text-nowrap">{{ job.date|date:"d M Y" }}</td>
+          <td>
+            <span class="badge {% if job.job_type == 'SERVICE' %}badge-service{% else %}badge-vanhire{% endif %} rounded-pill px-2">
+              {{ job.client.code }}
+            </span>
+          </td>
+          <td class="text-nowrap">{{ job.vehicle.registration }}</td>
+          <td>{{ job.display_driver }}</td>
+          <td class="text-muted">{{ job.display_sideman }}</td>
+          <td>
+            {% if job.job_type == 'SERVICE' %}
+            <span class="text-muted" style="font-size:.73rem">2-Man</span>
+            {% else %}
+            <span class="text-warning" style="font-size:.73rem">Van Hire</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if job.status == 'COMPLETED' %}
+            <span class="badge bg-success-lt text-success rounded-pill px-2">Done</span>
+            {% elif job.status == 'SCHEDULED' %}
+            <span class="badge bg-info-lt text-info rounded-pill px-2">Sched</span>
+            {% else %}
+            <span class="badge bg-secondary rounded-pill px-2">Canc</span>
+            {% endif %}
+          </td>
+          <td class="text-end money">£{{ job.invoice_amount|floatformat:2 }}</td>
+          <td class="text-end money {% if job.van_hire_cost %}text-danger{% else %}text-muted{% endif %}">
+            {% if job.van_hire_cost %}£{{ job.van_hire_cost|floatformat:2 }}{% else %}—{% endif %}
+          </td>
+          <td class="text-end money {% if job.net_revenue >= 0 %}text-success{% else %}text-danger{% endif %}">
+            £{{ job.net_revenue|floatformat:2 }}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'operations:job_edit' job.pk %}" class="btn btn-xs btn-outline-secondary py-0 px-1">
+              <i class="ti ti-pencil" style="font-size:.73rem"></i>
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="11" class="text-center text-muted py-4">No jobs match your filters.</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

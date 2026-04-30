@@ -1,0 +1,205 @@
+{% extends 'base_portal.html' %}
+{% block title %}Book a Parcel — Meezan Logistics{% endblock %}
+
+{% block head %}
+<script>
+function toggleCheck(label) {
+  label.classList.toggle('checked');
+  const chk = label.querySelector('input[type=checkbox]');
+  if(chk) chk.checked = !chk.checked;
+}
+</script>
+{% endblock %}
+
+{% block content %}
+{% if submitted %}
+<div class="booking-ref">
+    <div style="font-size:40px;margin-bottom:8px;">&#9989;</div>
+    <h2 style="color:#1B4F72;margin:0 0 8px;">Booking Submitted!</h2>
+    <p style="color:#5d7a8a;">Your booking reference number is:</p>
+    <div class="booking-ref-number">BK-{{ booking_id }}</div>
+    <p style="margin-top:12px;color:#5d7a8a;font-size:13px;">Our team will review your request and contact you shortly.</p>
+    <a href="{% url 'core:portal_track' %}" class="btn btn-primary" style="margin-top:12px;">Track Status</a>
+    <a href="{% url 'core:portal_book' %}" class="btn btn-secondary" style="margin-top:12px;">Submit Another</a>
+</div>
+{% else %}
+<div class="p-card">
+    <div class="p-card-header">
+        <span>&#128230;</span> Order Booking Form &mdash; Meezan Logistics Ltd
+    </div>
+    <div class="p-card-body" style="padding:0;">
+
+    <form method="post" style="padding:20px;">
+    {% csrf_token %}
+
+    <!-- Sender Info -->
+    <div class="booking-section">
+        <div class="booking-section-title" style="color:#c0392b;">&#128100; Sender Info</div>
+        <div class="booking-section-body">
+            <div class="bf-grid2">
+                <div class="bf-field">
+                    <label>Full Name *</label>
+                    <input type="text" name="sender_name" value="{{ request.user.get_full_name|default:request.user.email }}" required>
+                </div>
+                <div class="bf-field">
+                    <label>Mobile Number *</label>
+                    <input type="text" name="sender_mobile" value="{{ request.user.phone|default:'' }}" required placeholder="+44 7xxx xxxxxx">
+                </div>
+                <div class="bf-field">
+                    <label>Email Address</label>
+                    <input type="email" name="sender_email" value="{{ request.user.email }}">
+                </div>
+                <div class="bf-field">
+                    <label>Post Code</label>
+                    <input type="text" name="sender_postcode" placeholder="e.g. SW1A 1AA">
+                </div>
+                <div class="bf-field" style="grid-column:span 2;">
+                    <label>Address</label>
+                    <textarea name="sender_address" rows="2" placeholder="House No., Street Name, Town"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receiver Info -->
+    <div class="booking-section">
+        <div class="booking-section-title" style="color:#c0392b;">&#127968; Receiver Info</div>
+        <div class="booking-section-body">
+            <div class="bf-grid2">
+                <div class="bf-field">
+                    <label>Full Name *</label>
+                    <input type="text" name="receiver_name" required placeholder="Receiver's full name">
+                </div>
+                <div class="bf-field">
+                    <label>Company Name</label>
+                    <input type="text" name="receiver_company" placeholder="Optional">
+                </div>
+                <div class="bf-field">
+                    <label>Mobile Number</label>
+                    <input type="text" name="receiver_mobile" placeholder="+92 3xx xxxxxxx">
+                </div>
+                <div class="bf-field">
+                    <label>Email Address</label>
+                    <input type="email" name="receiver_email" placeholder="Receiver's email">
+                </div>
+                <div class="bf-field">
+                    <label>Country</label>
+                    <input type="text" name="receiver_country" value="Pakistan">
+                </div>
+                <div class="bf-field">
+                    <label>City</label>
+                    <input type="text" name="receiver_city" placeholder="e.g. Lahore, Karachi">
+                </div>
+                <div class="bf-field">
+                    <label>Post Code / Pin</label>
+                    <input type="text" name="receiver_postcode" placeholder="Zip / Pin code">
+                </div>
+                <div class="bf-field" style="grid-column:span 2;">
+                    <label>Shipping Address</label>
+                    <textarea name="receiver_address" rows="2" placeholder="Full delivery address in Pakistan"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Item Info -->
+    <div class="booking-section">
+        <div class="booking-section-title" style="color:#c0392b;">&#128230; Item Info</div>
+        <div class="booking-section-body">
+            <div class="bf-field" style="margin-bottom:14px;">
+                <label>Item Type(s) — tick all that apply</label>
+                <div class="item-check-grid" style="margin-top:8px;">
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="clothes" style="display:none;"> &#128507; Clothes / Garments
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="shoes" style="display:none;"> &#128094; Shoes / Footwear
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="toys" style="display:none;"> &#127931; Toys / Games
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="electronics" style="display:none;"> &#128241; Electronics
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="perfume" style="display:none;"> &#129717; Perfume / Fragrance
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="eatables" style="display:none;"> &#127829; Eatables / Food
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="books" style="display:none;"> &#128218; Books / Documents
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="household" style="display:none;"> &#127968; Household Items
+                    </label>
+                    <label class="item-check-label" onclick="toggleCheck(this)">
+                        <input type="checkbox" name="item_types" value="other" style="display:none;"> &#128717; Other
+                    </label>
+                </div>
+            </div>
+
+            <div class="bf-field" style="margin-bottom:12px;">
+                <label>Item Description (details)</label>
+                <textarea name="item_description" rows="3" placeholder="Please describe your items in detail e.g. 2x children's clothes, 1x mobile phone charger…"></textarea>
+            </div>
+
+            <div class="bf-grid2">
+                <div class="bf-field">
+                    <label>Item Quantity *</label>
+                    <input type="number" name="item_quantity" value="1" min="1" required>
+                </div>
+                <div class="bf-field">
+                    <label>Item Weight (kg)</label>
+                    <input type="number" name="item_weight" value="0" step="0.01" min="0">
+                </div>
+            </div>
+
+            <div class="bf-field" style="margin-top:10px;">
+                <label>Item Dimensions (L × W × H in cm)</label>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                    <input type="number" name="dim_l" value="0" step="0.1" style="width:80px;" placeholder="L">
+                    <span style="color:#888;font-weight:bold;">cm ×</span>
+                    <input type="number" name="dim_w" value="0" step="0.1" style="width:80px;" placeholder="W">
+                    <span style="color:#888;font-weight:bold;">cm ×</span>
+                    <input type="number" name="dim_h" value="0" step="0.1" style="width:80px;" placeholder="H">
+                    <span style="color:#888;font-weight:bold;">cm</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consent & Signature -->
+    <div class="booking-section">
+        <div class="booking-section-title" style="color:#c0392b;">&#128203; Declaration</div>
+        <div class="booking-section-body">
+            <label style="display:flex;align-items:flex-start;gap:10px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" name="marketing_consent" style="margin-top:2px;width:16px;height:16px;accent-color:#2E75B6;">
+                <span>Please tick this box if you are happy for us to email or message you with future promotions, offers and communications.</span>
+            </label>
+            <div class="bf-grid2" style="margin-top:14px;">
+                <div class="bf-field">
+                    <label>Customer Name</label>
+                    <input type="text" value="{{ request.user.get_full_name|default:request.user.email }}" readonly style="background:#f0f4f8;color:#555;">
+                </div>
+                <div class="bf-field">
+                    <label>Date</label>
+                    <input type="text" value="{% now 'd/m/Y' %}" readonly style="background:#f0f4f8;color:#555;">
+                </div>
+            </div>
+            <p style="font-size:11px;color:#888;margin-top:10px;border-top:1px dashed #ccc;padding-top:10px;">
+                Note: We collect personal information for courier order booking purposes only and take strict protective measures to ensure your information remains secure and confidential.
+            </p>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-top:4px;">
+        <button type="submit" class="btn btn-primary" style="padding:10px 28px;font-size:14px;">&#128230; Submit Booking</button>
+        <a href="{% url 'core:portal_home' %}" class="btn btn-secondary">Cancel</a>
+    </div>
+    </form>
+
+    </div>
+</div>
+{% endif %}
+{% endblock %}

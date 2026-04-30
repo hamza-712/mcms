@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Invoices — MCMS{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Invoices</h2>
+      <div class="text-muted mt-1">{{ total_count }} invoice{% if total_count != 1 %}s{% endif %} found</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'invoices:create' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Create Invoice
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+      <div class="d-flex align-items-center gap-1">
+        <label class="text-muted small">From:</label>
+        <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm" style="width:140px">
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <label class="text-muted small">To:</label>
+        <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm" style="width:140px">
+      </div>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if date_from or date_to %}<a href="{% url 'invoices:list' %}" class="btn btn-sm btn-ghost-secondary">Reset</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>Inv. No.</th>
+          <th>Sender</th>
+          <th>By</th>
+          <th class="text-center">Boxes</th>
+          <th class="text-end">Kgs</th>
+          <th class="text-end">Amount</th>
+          <th class="text-end">Adv. Duty</th>
+          <th>Payment</th>
+          <th>Consignee</th>
+          <th width="60"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for inv in invoices %}
+      <tr>
+        <td class="text-muted">{{ forloop.counter }}</td>
+        <td class="text-muted">{{ inv.invoice_date|date:"d/m/Y" }}</td>
+        <td><a href="{% url 'invoices:detail' inv.pk %}" class="fw-bold">{{ inv.invoice_number }}</a></td>
+        <td class="fw-medium">{{ inv.customer.name }}</td>
+        <td><span class="badge bg-secondary-lt">{{ inv.parcel_by }}</span></td>
+        <td class="text-center text-muted">{{ inv.total_boxes }}</td>
+        <td class="text-end text-muted">{{ inv.total_kgs|floatformat:2 }}</td>
+        <td class="text-end fw-bold">£{{ inv.total_amount|floatformat:2 }}</td>
+        <td class="text-end text-muted">£{{ inv.custom_duty|floatformat:2 }}</td>
+        <td>
+          {% if inv.paid_by == 'NOT_PAID' %}
+          <span class="badge bg-danger">Not Paid</span>
+          {% else %}
+          <span class="badge bg-success-lt text-success">{{ inv.get_paid_by_display }}</span>
+          {% endif %}
+        </td>
+        <td class="text-muted small">{{ inv.consignee.name }}</td>
+        <td><a href="{% url 'invoices:edit' inv.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-pencil"></i></a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="12" class="text-center text-muted py-5">No invoices found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

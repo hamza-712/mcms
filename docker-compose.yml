@@ -1,0 +1,142 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: mcms_db
+    environment:
+      POSTGRES_DB: mcms_db
+      POSTGRES_USER: mcms_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secure_password_change_in_production}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcms_user -d mcms_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mcms_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: mcms_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mcms_network
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: mcms_web
+    command: >
+      sh -c "python mcms/manage.py migrate &&
+             python mcms/manage.py collectstatic --noinput &&
+             gunicorn mcms.config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120"
+    volumes:
+      - .:/app
+      - static_volume:/app/static
+      - media_volume:/app/media
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: mcms.config.settings.development
+      DEBUG: ${DEBUG:-True}
+      SECRET_KEY: ${SECRET_KEY:-django-insecure-dev-key-change-in-production}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0}
+      DATABASE_URL: postgresql://mcms_user:${DB_PASSWORD:-secure_password_change_in_production}@db:5432/mcms_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mcms_network
+
+  celery:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: mcms_celery
+    command: celery -A mcms.config worker -l info
+    volumes:
+      - .:/app
+      - media_volume:/app/media
+    environment:
+      DJANGO_SETTINGS_MODULE: mcms.config.settings.development
+      DEBUG: ${DEBUG:-True}
+      SECRET_KEY: ${SECRET_KEY:-django-insecure-dev-key-change-in-production}
+      DATABASE_URL: postgresql://mcms_user:${DB_PASSWORD:-secure_password_change_in_production}@db:5432/mcms_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      - db
+      - redis
+      - web
+    networks:
+      - mcms_network
+
+  celery_beat:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: mcms_celery_beat
+    command: celery -A mcms.config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - .:/app
+    environment:
+      DJANGO_SETTINGS_MODULE: mcms.config.settings.development
+      DEBUG: ${DEBUG:-True}
+      SECRET_KEY: ${SECRET_KEY:-django-insecure-dev-key-change-in-production}
+      DATABASE_URL: postgresql://mcms_user:${DB_PASSWORD:-secure_password_change_in_production}@db:5432/mcms_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      - db
+      - redis
+      - web
+    networks:
+      - mcms_network
+
+  nginx:
+    image: nginx:alpine
+    container_name: mcms_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+      - static_volume:/app/static:ro
+      - media_volume:/app/media:ro
+      - ./docker/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - web
+    networks:
+      - mcms_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  static_volume:
+  media_volume:
+
+networks:
+  mcms_network:
+    driver: bridge

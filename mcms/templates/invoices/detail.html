@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}Invoice INV-{{ invoice.invoice_number }} — MCMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Invoice — INV-{{ invoice.invoice_number }}</h2>
+    <div>
+        <a href="{% url 'invoices:edit' invoice.pk %}" class="btn btn-primary">Edit</a>
+        <a href="{% url 'invoices:list' %}" class="btn btn-secondary">&larr; Back</a>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="card">
+        <div class="form-section-title">Invoice Details</div>
+        <table class="detail-table">
+            <tr><td>Invoice No.</td><td><strong>{{ invoice.invoice_number }}</strong></td></tr>
+            <tr><td>Date</td><td>{{ invoice.invoice_date|date:"d/m/Y" }}</td></tr>
+            <tr><td>Destination</td><td>{{ invoice.destination }}</td></tr>
+            <tr><td>Parcel By</td><td><span class="badge badge-{{ invoice.parcel_by|lower }}">{{ invoice.parcel_by }}</span></td></tr>
+            <tr><td>Reference</td><td>{{ invoice.reference_no|default:"—" }}</td></tr>
+            <tr><td>Status</td><td>{{ invoice.status }}</td></tr>
+            <tr><td>Boxes</td><td>{{ invoice.total_boxes }}</td></tr>
+            <tr><td>Dimensions</td><td>{{ invoice.dim_l }} × {{ invoice.dim_h }} × {{ invoice.dim_w }} cm</td></tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <div class="form-section-title">Sender</div>
+        <table class="detail-table">
+            <tr><td>Name</td><td><a href="{% url 'customers:detail' invoice.customer.pk %}"><strong>{{ invoice.customer.name }}</strong></a></td></tr>
+            <tr><td>Address</td><td>{{ invoice.customer.full_address }}</td></tr>
+            <tr><td>Mobile</td><td>{{ invoice.customer.mobile|default:"—" }}</td></tr>
+            <tr><td>Balance</td><td>£{{ invoice.customer.balance }}</td></tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <div class="form-section-title">Consignee</div>
+        <table class="detail-table">
+            <tr><td>Name</td><td><strong>{{ invoice.consignee.name }}</strong></td></tr>
+            <tr><td>Destination</td><td>{{ invoice.consignee.destination }}</td></tr>
+            <tr><td>State</td><td>{{ invoice.consignee.state|default:"—" }}</td></tr>
+            <tr><td>District</td><td>{{ invoice.consignee.district|default:"—" }}</td></tr>
+            <tr><td>Address</td><td>{{ invoice.consignee.address|default:"—" }}</td></tr>
+            <tr><td>Mobile</td><td>{{ invoice.consignee.mobile|default:"—" }}</td></tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <div class="form-section-title">Charges &amp; Payment</div>
+        <table class="detail-table">
+            <tr><td>Non-Electric</td><td>{{ invoice.weight_non_elec }} kg × £{{ invoice.rate_non_elec }}</td></tr>
+            <tr><td>Electric</td><td>{{ invoice.weight_elec }} kg × £{{ invoice.rate_elec }}</td></tr>
+            <tr><td>Box Weight</td><td>{{ invoice.box_weight }} kg × £{{ invoice.rate_box }}</td></tr>
+            <tr><td>Box Charge</td><td>£{{ invoice.box_charge }}</td></tr>
+            <tr><td>Other Charge</td><td>£{{ invoice.other_charge }}</td></tr>
+            <tr><td>Discount</td><td>- £{{ invoice.discount }}</td></tr>
+            <tr><td>Custom Duty</td><td>£{{ invoice.custom_duty }}</td></tr>
+            <tr class="total-row"><td><strong>Total Kgs</strong></td><td><strong>{{ invoice.total_kgs|floatformat:2 }}</strong></td></tr>
+            <tr class="total-row"><td><strong>Total Amount</strong></td><td><strong>£{{ invoice.total_amount|floatformat:2 }}</strong></td></tr>
+            <tr><td>Paid By</td><td>
+                {% if invoice.paid_by == 'NOT_PAID' %}
+                    <span class="badge badge-unpaid">NOT PAID</span>
+                {% else %}
+                    <span class="badge badge-paid">{{ invoice.get_paid_by_display }}</span>
+                {% endif %}
+            </td></tr>
+            <tr><td>Paid Amount</td><td>£{{ invoice.paid_amount }}</td></tr>
+            <tr><td>Parcel Value</td><td>{{ invoice.parcel_currency }} {{ invoice.parcel_value }}</td></tr>
+            {% if invoice.is_fragile %}<tr><td>Fragile</td><td>Yes</td></tr>{% endif %}
+            {% if invoice.is_online_order %}<tr><td>Online Order</td><td>Yes</td></tr>{% endif %}
+        </table>
+    </div>
+</div>
+
+{% if items %}
+<div class="card">
+    <div class="form-section-title">Courier Items</div>
+    <table class="table">
+        <thead>
+            <tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ item.description }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>£{{ item.unit_price }}</td>
+                <td>£{{ item.total_amount }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

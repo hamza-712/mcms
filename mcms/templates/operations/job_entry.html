@@ -1,0 +1,346 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+.entry-card  { background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:1.2rem 1.4rem; }
+.field-label { font-size:.72rem; font-weight:600; text-transform:uppercase; color:#6c757d; margin-bottom:2px; }
+.day-table   { font-size:.82rem; }
+.day-table thead th { font-size:.7rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; }
+.day-table tbody tr:hover { background:#f8f9fb; }
+.money       { font-variant-numeric:tabular-nums; font-weight:600; }
+.net-positive{ color:#2fb344; }
+.net-negative{ color:#d63939; }
+.hire-fields { transition:opacity .2s; }
+.hire-fields.hidden { opacity:.35; pointer-events:none; }
+.badge-service { background:#dbeafe; color:#1d4ed8; }
+.badge-vanhire { background:#fef9c3; color:#92400e; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-xl py-3">
+
+  <!-- Header -->
+  <div class="d-flex align-items-center gap-3 mb-3">
+    <div>
+      <h2 class="mb-0" style="font-size:1.1rem;font-weight:700;">
+        <i class="ti ti-clipboard-list me-1 text-blue"></i>Job Entry
+      </h2>
+      <div class="text-muted" style="font-size:.78rem;">Enter jobs for the day — form resets after each save</div>
+    </div>
+    <div class="ms-auto d-flex gap-2">
+      <!-- Date picker -->
+      <form method="get" class="d-flex align-items-center gap-2">
+        <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}"
+               class="form-control form-control-sm" style="width:150px"
+               onchange="this.form.submit()">
+        {% if request.GET.client %}<input type="hidden" name="client" value="{{ request.GET.client }}">{% endif %}
+        {% if request.GET.vehicle %}<input type="hidden" name="vehicle" value="{{ request.GET.vehicle }}">{% endif %}
+      </form>
+      <a href="{% url 'operations:job_list' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="ti ti-list me-1"></i>All Jobs
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-3">
+
+    <!-- ── Entry Form ── -->
+    <div class="col-lg-5">
+      <div class="entry-card">
+        <h3 style="font-size:.88rem;font-weight:700;margin-bottom:1rem;">
+          <i class="ti ti-plus text-green me-1"></i>New Job
+        </h3>
+        <form method="post" id="job-form" autocomplete="off">
+          {% csrf_token %}
+          {% if form.errors %}
+          <div class="alert alert-danger py-2 mb-3" style="font-size:.8rem;">
+            {% for field, errs in form.errors.items %}
+              <div><strong>{{ field }}:</strong> {{ errs|join:", " }}</div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <!-- Row 1: Date + Job Type + Status -->
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <div class="field-label">Date</div>
+              {{ form.date }}
+            </div>
+            <div class="col-4">
+              <div class="field-label">Type</div>
+              {{ form.job_type }}
+            </div>
+            <div class="col-4">
+              <div class="field-label">Status</div>
+              {{ form.status }}
+            </div>
+          </div>
+
+          <!-- Row 2: Client + Contract -->
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <div class="field-label">Client *</div>
+              {{ form.client }}
+            </div>
+            <div class="col-6">
+              <div class="field-label">Contract / Rate</div>
+              {{ form.contract }}
+            </div>
+          </div>
+
+          <!-- Row 3: Vehicle + Owner -->
+          <div class="row g-2 mb-2">
+            <div class="col-7">
+              <div class="field-label">Vehicle *</div>
+              {{ form.vehicle }}
+            </div>
+            <div class="col-5">
+              <div class="field-label">Van Owner</div>
+              {{ form.vehicle_owner }}
+            </div>
+          </div>
+
+          <!-- Row 4: Van hire (shown when not Meezan's van) -->
+          <div class="hire-fields hidden row g-2 mb-2" id="hire-row">
+            <div class="col-6">
+              <div class="field-label">Van Hire Cost (ex-VAT)</div>
+              {{ form.van_hire_cost }}
+            </div>
+            <div class="col-6">
+              <div class="field-label">Van Hire VAT</div>
+              {{ form.van_hire_cost_vat }}
+            </div>
+          </div>
+
+          <!-- Row 5: Driver -->
+          <div class="row g-2 mb-2">
+            <div class="col-5">
+              <div class="field-label">Driver</div>
+              {{ form.driver }}
+            </div>
+            <div class="col-4">
+              <div class="field-label">External Name</div>
+              {{ form.driver_name }}
+            </div>
+            <div class="col-3">
+              <div class="field-label">Paid By</div>
+              {{ form.driver_paid_by }}
+            </div>
+          </div>
+
+          <!-- Row 6: Sideman -->
+          <div class="row g-2 mb-2">
+            <div class="col-5">
+              <div class="field-label">Sideman</div>
+              {{ form.sideman }}
+            </div>
+            <div class="col-4">
+              <div class="field-label">External Name</div>
+              {{ form.sideman_name }}
+            </div>
+            <div class="col-3">
+              <div class="field-label">Paid By</div>
+              {{ form.sideman_paid_by }}
+            </div>
+          </div>
+
+          <!-- Row 7: Invoice -->
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <div class="field-label">Invoice Amount (ex-VAT)</div>
+              {{ form.invoice_amount }}
+            </div>
+            <div class="col-6">
+              <div class="field-label">Invoice VAT</div>
+              {{ form.invoice_vat }}
+            </div>
+          </div>
+
+          <!-- Notes -->
+          <div class="mb-3">
+            <div class="field-label">Notes</div>
+            {{ form.notes }}
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+              <i class="ti ti-device-floppy me-1"></i>Save Job
+            </button>
+            <button type="reset" class="btn btn-outline-secondary btn-sm" onclick="resetForm()">
+              <i class="ti ti-refresh me-1"></i>Clear
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ── Today's Jobs ── -->
+    <div class="col-lg-7">
+      <div class="entry-card">
+        <div class="d-flex align-items-center mb-3">
+          <h3 style="font-size:.88rem;font-weight:700;margin:0">
+            <i class="ti ti-calendar-check text-blue me-1"></i>
+            Jobs for {{ selected_date|date:"d M Y" }}
+          </h3>
+          <div class="ms-auto d-flex gap-3" style="font-size:.78rem;">
+            {% if day_totals.revenue %}
+            <span>Revenue: <strong class="net-positive">£{{ day_totals.revenue|floatformat:2 }}</strong></span>
+            {% endif %}
+            {% if day_totals.van_hire %}
+            <span>Van Hire: <strong class="net-negative">£{{ day_totals.van_hire|floatformat:2 }}</strong></span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if day_jobs %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover day-table mb-0">
+            <thead>
+              <tr>
+                <th>Client</th>
+                <th>Vehicle</th>
+                <th>Driver</th>
+                <th>Sideman</th>
+                <th class="text-end">Invoice</th>
+                <th class="text-end">Van Hire</th>
+                <th class="text-end">Net</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+            {% for job in day_jobs %}
+            <tr>
+              <td>
+                <span class="badge {% if job.job_type == 'SERVICE' %}badge-service{% else %}badge-vanhire{% endif %} rounded-pill px-2 py-1">
+                  {{ job.client.code }}
+                </span>
+              </td>
+              <td>{{ job.vehicle.registration }}</td>
+              <td>{{ job.display_driver }}</td>
+              <td>{{ job.display_sideman }}</td>
+              <td class="text-end money">£{{ job.invoice_amount|floatformat:0 }}</td>
+              <td class="text-end money {% if job.van_hire_cost %}net-negative{% else %}text-muted{% endif %}">
+                {% if job.van_hire_cost %}£{{ job.van_hire_cost|floatformat:0 }}{% else %}—{% endif %}
+              </td>
+              <td class="text-end money {% if job.net_revenue >= 0 %}net-positive{% else %}net-negative{% endif %}">
+                £{{ job.net_revenue|floatformat:0 }}
+              </td>
+              <td class="text-end">
+                <a href="{% url 'operations:job_edit' job.pk %}" class="btn btn-xs btn-outline-secondary py-0 px-1">
+                  <i class="ti ti-pencil" style="font-size:.75rem"></i>
+                </a>
+                <form method="post" action="{% url 'operations:job_delete' job.pk %}" style="display:inline"
+                      onsubmit="return confirm('Delete this job?')">
+                  {% csrf_token %}
+                  <button class="btn btn-xs btn-outline-danger py-0 px-1">
+                    <i class="ti ti-trash" style="font-size:.75rem"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4" style="font-size:.85rem;">
+          <i class="ti ti-inbox" style="font-size:2rem;opacity:.4;display:block;margin-bottom:.5rem"></i>
+          No jobs entered for this date yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CONTRACTS = {{ contracts_json|safe }};
+
+const clientSel   = document.getElementById('id_client');
+const contractSel = document.getElementById('id_contract');
+const vehicleOwner = document.getElementById('id_vehicle_owner');
+const hireRow     = document.getElementById('hire-row');
+const invAmount   = document.getElementById('id_invoice_amount');
+const invVat      = document.getElementById('id_invoice_vat');
+const vanCost     = document.querySelector('[name="van_hire_cost"]');
+const vanCostVat  = document.querySelector('[name="van_hire_cost_vat"]');
+
+function updateContracts() {
+  const cid = clientSel.value;
+  const contracts = CONTRACTS[cid] || [];
+  const prev = contractSel.value;
+
+  // Rebuild options
+  contractSel.innerHTML = '<option value="">— auto (active contract) —</option>';
+  contracts.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.label;
+    opt.dataset.rates = JSON.stringify(c);
+    contractSel.appendChild(opt);
+  });
+
+  // Re-select previous if still present
+  if (prev) contractSel.value = prev;
+
+  // Auto-select first if only one
+  if (contracts.length === 1 && !prev) contractSel.value = contracts[0].id;
+
+  applyRates();
+}
+
+function applyRates() {
+  const opt = contractSel.selectedOptions[0];
+  if (!opt || !opt.dataset.rates) return;
+  const r = JSON.parse(opt.dataset.rates);
+  if (!invAmount.value || parseFloat(invAmount.value) === 0) {
+    invAmount.value = r.service_rate.toFixed(2);
+    invVat.value = (r.service_rate * r.service_vat_rate / 100).toFixed(2);
+  }
+  if (vehicleOwner.value !== 'MEEZAN') {
+    if (!vanCost.value || parseFloat(vanCost.value) === 0) {
+      vanCost.value = r.van_hire_rate.toFixed(2);
+      vanCostVat.value = (r.van_hire_rate * r.van_hire_vat_rate / 100).toFixed(2);
+    }
+  }
+}
+
+function updateHireVisibility() {
+  if (vehicleOwner.value === 'MEEZAN') {
+    hireRow.classList.add('hidden');
+    vanCost.value = '0';
+    vanCostVat.value = '0';
+  } else {
+    hireRow.classList.remove('hidden');
+    applyRates();
+  }
+}
+
+function resetForm() {
+  // Keep date, client, vehicle sticky after clear
+  const d = document.querySelector('[name="date"]').value;
+  const c = document.querySelector('[name="client"]').value;
+  const v = document.querySelector('[name="vehicle"]').value;
+  setTimeout(() => {
+    document.querySelector('[name="date"]').value = d;
+    document.querySelector('[name="client"]').value = c;
+    document.querySelector('[name="vehicle"]').value = v;
+    updateContracts();
+    updateHireVisibility();
+  }, 10);
+}
+
+clientSel.addEventListener('change', updateContracts);
+contractSel.addEventListener('change', applyRates);
+vehicleOwner.addEventListener('change', updateHireVisibility);
+
+// Init
+updateContracts();
+updateHireVisibility();
+</script>
+{% endblock %}

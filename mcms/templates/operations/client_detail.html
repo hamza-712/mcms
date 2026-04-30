@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+.stat-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:1rem 1.2rem; }
+.stat-value { font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.stat-label { font-size:.72rem; text-transform:uppercase; color:#6c757d; }
+.section-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; margin-bottom:1rem; }
+.section-card .card-header { padding:.6rem 1rem; font-size:.82rem; font-weight:600; background:#f8f9fb; border-bottom:1px solid #e6e7e9; border-radius:8px 8px 0 0; }
+.tbl { font-size:.8rem; }
+.tbl thead th { font-size:.69rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; }
+.money { font-variant-numeric:tabular-nums; }
+.text-green { color:#2fb344; }
+.text-red { color:#d63939; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-xl py-3">
+
+  <div class="d-flex align-items-center mb-3 gap-2">
+    <a href="{% url 'operations:client_list' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="ti ti-arrow-left me-1"></i>Clients
+    </a>
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0">
+      <i class="ti ti-building me-1 text-blue"></i>{{ client.name }}
+    </h2>
+    <span class="badge bg-blue-lt text-blue rounded-pill px-2">{{ client.code }}</span>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-label">Total Invoiced</div>
+        <div class="stat-value">£{{ job_totals.invoiced|floatformat:0|default:"0" }}</div>
+        <div class="text-muted" style="font-size:.73rem">{{ job_totals.count|default:0 }} jobs</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-label">Payments Received</div>
+        <div class="stat-value text-green">£{{ total_received|floatformat:0 }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-label">Outstanding (they owe)</div>
+        <div class="stat-value {% if outstanding > 0 %}text-green{% else %}text-muted{% endif %}">
+          £{{ outstanding|floatformat:0 }}
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="stat-label">Van Hire Balance (we owe)</div>
+        <div class="stat-value {% if hire_balance > 0 %}text-red{% else %}text-muted{% endif %}">
+          £{{ hire_balance|floatformat:0 }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Date filter -->
+  <form method="get" class="d-flex gap-2 align-items-center mb-3" style="font-size:.8rem;">
+    <span class="text-muted">Filter jobs:</span>
+    <input type="date" name="from" value="{{ filters.from }}" class="form-control form-control-sm" style="width:140px">
+    <span class="text-muted">to</span>
+    <input type="date" name="to" value="{{ filters.to }}" class="form-control form-control-sm" style="width:140px">
+    <button type="submit" class="btn btn-sm btn-outline-primary">Apply</button>
+    <a href="{% url 'operations:client_detail' client.pk %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+  </form>
+
+  <div class="row g-3">
+
+    <!-- Jobs table -->
+    <div class="col-lg-8">
+      <div class="section-card">
+        <div class="card-header">Jobs ({{ job_totals.count|default:0 }})</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover tbl mb-0">
+            <thead><tr>
+              <th>Date</th><th>Vehicle</th><th>Driver</th><th>Sideman</th>
+              <th class="text-end">Invoice</th><th class="text-end">Van Hire</th><th class="text-end">Net</th>
+            </tr></thead>
+            <tbody>
+            {% for job in jobs %}
+            <tr>
+              <td class="text-nowrap">{{ job.date|date:"d M Y" }}</td>
+              <td>{{ job.vehicle.registration }}</td>
+              <td>{{ job.display_driver }}</td>
+              <td class="text-muted">{{ job.display_sideman }}</td>
+              <td class="text-end money">£{{ job.invoice_amount|floatformat:2 }}</td>
+              <td class="text-end money {% if job.van_hire_cost %}text-danger{% else %}text-muted{% endif %}">
+                {% if job.van_hire_cost %}£{{ job.van_hire_cost|floatformat:2 }}{% else %}—{% endif %}
+              </td>
+              <td class="text-end money {% if job.net_revenue >= 0 %}text-success{% else %}text-danger{% endif %}">
+                £{{ job.net_revenue|floatformat:2 }}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-3">No jobs found.</td></tr>
+            {% endfor %}
+            </tbody>
+            {% if job_totals.invoiced %}
+            <tfoot class="table-light fw-bold">
+              <tr>
+                <td colspan="4">Total</td>
+                <td class="text-end money">£{{ job_totals.invoiced|floatformat:2 }}</td>
+                <td class="text-end money text-danger">£{{ job_totals.van_hire|floatformat:2|default:"0.00" }}</td>
+                <td class="text-end money"></td>
+              </tr>
+            </tfoot>
+            {% endif %}
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right col: payments -->
+    <div class="col-lg-4">
+
+      <!-- Payments received -->
+      <div class="section-card mb-3">
+        <div class="card-header d-flex align-items-center">
+          <span>Payments Received</span>
+          <button class="btn btn-xs btn-outline-success ms-auto py-0 px-2"
+                  onclick="document.getElementById('cp-form').classList.toggle('d-none')">
+            + Add
+          </button>
+        </div>
+        <div class="d-none p-3 border-bottom" id="cp-form" style="background:#f8fff8;">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="payment_type" value="client_payment">
+            <input type="hidden" name="client" value="{{ client.pk }}">
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Amount</label>
+              {{ cp_form.amount }}
+            </div>
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Date</label>
+              {{ cp_form.date }}
+            </div>
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Reference</label>
+              {{ cp_form.reference }}
+            </div>
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Period (optional)</label>
+              <div class="d-flex gap-1">{{ cp_form.period_from }}{{ cp_form.period_to }}</div>
+            </div>
+            <button type="submit" class="btn btn-sm btn-success w-100">Save Payment</button>
+          </form>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm tbl mb-0">
+            <thead><tr><th>Date</th><th>Reference</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+            {% for p in payments_received %}
+            <tr>
+              <td class="text-nowrap">{{ p.date|date:"d M Y" }}</td>
+              <td class="text-muted">{{ p.reference|default:"—" }}</td>
+              <td class="text-end money text-green">£{{ p.amount|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-2">No payments.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Van hire payments -->
+      <div class="section-card">
+        <div class="card-header d-flex align-items-center">
+          <span>Van Hire Payments (we paid)</span>
+          <button class="btn btn-xs btn-outline-danger ms-auto py-0 px-2"
+                  onclick="document.getElementById('vhp-form').classList.toggle('d-none')">
+            + Add
+          </button>
+        </div>
+        <div class="d-none p-3 border-bottom" id="vhp-form" style="background:#fff8f8;">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="payment_type" value="van_hire_payment">
+            <input type="hidden" name="client" value="{{ client.pk }}">
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Amount</label>
+              {{ vhp_form.amount }}
+            </div>
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Date</label>
+              {{ vhp_form.date }}
+            </div>
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Reference</label>
+              {{ vhp_form.reference }}
+            </div>
+            <div class="mb-2">
+              <label class="form-label mb-0" style="font-size:.72rem">Period (optional)</label>
+              <div class="d-flex gap-1">{{ vhp_form.period_from }}{{ vhp_form.period_to }}</div>
+            </div>
+            <button type="submit" class="btn btn-sm btn-danger w-100">Save Payment</button>
+          </form>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm tbl mb-0">
+            <thead><tr><th>Date</th><th>Reference</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+            {% for p in van_hire_payments %}
+            <tr>
+              <td class="text-nowrap">{{ p.date|date:"d M Y" }}</td>
+              <td class="text-muted">{{ p.reference|default:"—" }}</td>
+              <td class="text-end money text-red">£{{ p.amount|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-2">No payments.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}

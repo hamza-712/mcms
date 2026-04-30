@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Vehicles — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Vehicles</h2>
+      <div class="text-muted mt-1">{{ vehicles|length }} vehicle{% if vehicles|length != 1 %}s{% endif %} in fleet</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:vehicle_create' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Add Vehicle
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row row-deck row-cards">
+  {% for v in vehicles %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card {% with alerts=v.get_alerts %}{% if alerts %}border-warning{% endif %}{% endwith %}">
+      <div class="card-header">
+        <div class="d-flex align-items-center gap-3 flex-grow-1">
+          <span class="avatar {% if v.status == 'active' %}bg-blue{% elif v.status == 'maintenance' %}bg-yellow{% else %}bg-red{% endif %} text-white">
+            <i class="ti ti-truck"></i>
+          </span>
+          <div>
+            <div class="fw-bold"><span class="reg-plate">{{ v.registration }}</span></div>
+            <div class="text-muted small">{{ v.name }}{% if v.make %} — {{ v.make }} {{ v.model }}{% endif %}{% if v.year %} ({{ v.year }}){% endif %}</div>
+          </div>
+        </div>
+        <div class="card-options">
+          <span class="badge {% if v.status == 'active' %}bg-blue-lt text-blue{% elif v.status == 'maintenance' %}bg-yellow-lt text-yellow{% else %}bg-red-lt text-red{% endif %}">
+            {{ v.get_status_display }}
+          </span>
+        </div>
+      </div>
+      {% with alerts=v.get_alerts %}
+      {% if alerts %}
+      <div class="list-group list-group-flush">
+        {% for a in alerts %}
+        <div class="list-group-item py-1 px-3 alert-status-{{ a.status }}">
+          <div class="d-flex align-items-center gap-2" style="font-size:.8rem">
+            {% if a.status == 'overdue' %}<span class="badge bg-danger">❗ Overdue</span>
+            {% elif a.status == 'red' %}<span class="badge bg-danger">🔴 Urgent</span>
+            {% elif a.status == 'full_amber' %}<span class="badge bg-warning text-dark">🟠 Soon</span>
+            {% else %}<span class="badge bg-yellow text-dark">🟡 Due</span>{% endif %}
+            <span class="text-muted">{{ a.label }}{% if a.expiry %} · {{ a.expiry|date:"d M Y" }}{% endif %}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endwith %}
+      <div class="card-footer">
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{% url 'fleet:vehicle_detail' pk=v.pk %}" class="btn btn-sm btn-primary">
+            <i class="ti ti-eye me-1"></i>Profile
+          </a>
+          <a href="{% url 'fleet:vehicle_edit' pk=v.pk %}" class="btn btn-sm btn-outline-secondary">
+            <i class="ti ti-pencil me-1"></i>Edit
+          </a>
+          <a href="{% url 'fleet:daily_check_create_vehicle' vehicle_pk=v.pk %}" class="btn btn-sm btn-outline-secondary">
+            <i class="ti ti-clipboard-check me-1"></i>Check
+          </a>
+          <a href="{% url 'fleet:fuel_log_add' vehicle_pk=v.pk %}" class="btn btn-sm btn-outline-secondary">
+            <i class="ti ti-gas-station me-1"></i>Fuel
+          </a>
+          <a href="{% url 'fleet:fine_add_vehicle' vehicle_pk=v.pk %}" class="btn btn-sm btn-outline-danger">
+            <i class="ti ti-receipt-tax me-1"></i>Fine
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body text-center py-5">
+        <i class="ti ti-truck-off text-muted" style="font-size:3rem"></i>
+        <p class="text-muted mt-3 mb-3">No vehicles in fleet yet.</p>
+        <a href="{% url 'fleet:vehicle_create' %}" class="btn btn-primary">
+          <i class="ti ti-plus me-1"></i>Add First Vehicle
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

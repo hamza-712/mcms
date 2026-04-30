@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}
+<style>
+.svc-table { font-size:.82rem; }
+.svc-table thead th { font-size:.7rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; }
+.overdue  { background:#fff1f1; }
+.due-soon { background:#fffbeb; }
+.bar { height:8px; border-radius:4px; background:#e9ecef; overflow:hidden; display:inline-block; width:80px; vertical-align:middle; }
+.bar-fill { height:100%; border-radius:4px; }
+.legend  { display:flex; gap:1rem; font-size:.73rem; margin-bottom:1rem; }
+.dot { width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-xl py-3">
+  <div class="d-flex align-items-center mb-3">
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0"><i class="ti ti-tool me-1 text-blue"></i>{{ title }}</h2>
+    <a href="{% url 'fleet:vehicle_list' %}" class="btn btn-sm btn-outline-secondary ms-auto">
+      <i class="ti ti-arrow-left me-1"></i>Vehicles
+    </a>
+  </div>
+
+  <div class="legend">
+    <span><span class="dot" style="background:#d63939"></span>Overdue</span>
+    <span><span class="dot" style="background:#f59e0b"></span>Due within 30 days</span>
+    <span><span class="dot" style="background:#2fb344"></span>OK</span>
+    <span><span class="dot" style="background:#adb5bd"></span>No service record</span>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover svc-table mb-0">
+        <thead><tr>
+          <th>Vehicle</th>
+          <th>Last Service</th>
+          <th>Next Due (est.)</th>
+          <th>Days Until</th>
+          <th>Progress</th>
+          <th>Jobs This Month</th>
+          <th>Status</th>
+          <th>Recent Services</th>
+        </tr></thead>
+        <tbody>
+        {% for row in schedule %}
+        <tr class="{% if row.overdue %}overdue{% elif row.due_soon %}due-soon{% endif %}">
+          <td><strong>{{ row.vehicle.name }}</strong><br><span class="text-muted" style="font-size:.75rem">{{ row.vehicle.registration }}</span></td>
+          <td>
+            {% if row.last_date %}{{ row.last_date|date:"d M Y" }}
+              {% if row.last_service %}<br><span class="text-muted" style="font-size:.72rem">£{{ row.last_service.amount }} — {{ row.last_service.supplier|default:"" }}</span>{% endif %}
+            {% else %}<span class="text-muted">No record</span>{% endif %}
+          </td>
+          <td>{% if row.next_due %}{{ row.next_due|date:"d M Y" }}{% else %}—{% endif %}</td>
+          <td>
+            {% if row.days_until is not None %}
+              {% if row.overdue %}
+              <span class="text-danger fw-bold">{{ row.days_until|add:"0" }} days ago</span>
+              {% else %}
+              <span class="{% if row.due_soon %}text-warning fw-bold{% endif %}">{{ row.days_until }} days</span>
+              {% endif %}
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            {% if row.days_until is not None %}
+            <div class="bar">
+              {% if row.overdue %}
+              <div class="bar-fill" style="width:100%;background:#d63939"></div>
+              {% else %}
+              <div class="bar-fill" style="width:{% widthratio row.days_until 182 100 %}%;background:{% if row.due_soon %}#f59e0b{% else %}#2fb344{% endif %}"></div>
+              {% endif %}
+            </div>
+            {% else %}—{% endif %}
+          </td>
+          <td class="text-center">{{ row.job_count_this_month }}</td>
+          <td>
+            {% if not row.last_date %}
+            <span class="badge bg-secondary rounded-pill px-2" style="font-size:.7rem">Unknown</span>
+            {% elif row.overdue %}
+            <span class="badge bg-danger rounded-pill px-2" style="font-size:.7rem">Overdue</span>
+            {% elif row.due_soon %}
+            <span class="badge bg-warning text-dark rounded-pill px-2" style="font-size:.7rem">Due Soon</span>
+            {% else %}
+            <span class="badge bg-success rounded-pill px-2" style="font-size:.7rem">OK</span>
+            {% endif %}
+          </td>
+          <td style="font-size:.72rem;">
+            {% for s in row.recent_services %}
+            <div>{{ s.date|date:"d M Y" }} — £{{ s.amount }}{% if s.supplier %} ({{ s.supplier }}){% endif %}</div>
+            {% empty %}<span class="text-muted">None</span>{% endfor %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No active vehicles found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="text-muted mt-2" style="font-size:.73rem;">Service interval estimated at 6 months (182 days). Based on VehicleExpense records with category "Service / MOT". Log a new service expense to update.</div>
+</div>
+{% endblock %}

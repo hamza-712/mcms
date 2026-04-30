@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}Drivers — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Drivers</h2>
+      <div class="text-muted mt-1">{{ drivers|length }} driver{% if drivers|length != 1 %}s{% endif %} on record</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:driver_create' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Add Driver
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="text-muted small me-1">Status:</label>
+      <select name="status" class="form-select form-select-sm w-auto">
+        <option value="">All Statuses</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+        <option value="on_leave" {% if status_filter == 'on_leave' %}selected{% endif %}>On Leave</option>
+        <option value="terminated" {% if status_filter == 'terminated' %}selected{% endif %}>Terminated</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if status_filter %}<a href="?" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Driver</th>
+          <th>Employee ID</th>
+          <th>Rate</th>
+          <th>Licence Exp.</th>
+          <th>DBS Exp.</th>
+          <th>Status</th>
+          <th>Alerts</th>
+          <th width="100"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for driver in drivers %}
+      <tr>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <span class="avatar avatar-sm bg-blue-lt text-blue">{{ driver.first_name|first|upper }}{{ driver.last_name|first|upper }}</span>
+            <a href="{% url 'fleet:driver_detail' pk=driver.pk %}" class="fw-bold text-body">{{ driver.full_name }}</a>
+          </div>
+        </td>
+        <td class="text-muted small">{{ driver.employee_id }}</td>
+        <td class="text-muted">{{ driver.get_rate_type_display }} · £{{ driver.daily_rate }}/day</td>
+        <td>
+          {{ driver.licence_expiry|date:"d M Y"|default:"—" }}
+          {% with s=driver.get_alerts %}
+          {% for a in s %}{% if a.label == 'Driving Licence' %}
+          {% if a.status == 'overdue' %}<span class="badge bg-danger ms-1">❗</span>
+          {% elif a.status == 'red' %}<span class="badge bg-danger ms-1">🔴</span>
+          {% elif a.status == 'full_amber' %}<span class="badge bg-warning text-dark ms-1">🟠</span>
+          {% elif a.status == 'light_amber' %}<span class="badge bg-yellow text-dark ms-1">🟡</span>{% endif %}
+          {% endif %}{% endfor %}
+          {% endwith %}
+        </td>
+        <td class="text-muted">{{ driver.dbs_expiry|date:"d M Y"|default:"—" }}</td>
+        <td>
+          {% if driver.status == 'active' %}<span class="badge bg-success-lt text-success">Active</span>
+          {% elif driver.status == 'on_leave' %}<span class="badge bg-warning-lt text-warning">On Leave</span>
+          {% elif driver.status == 'terminated' %}<span class="badge bg-danger-lt text-danger">Terminated</span>
+          {% else %}<span class="badge bg-secondary">{{ driver.get_status_display }}</span>{% endif %}
+        </td>
+        <td>
+          {% with alerts=driver.get_alerts %}
+          {% if alerts %}
+          <span class="badge bg-warning text-dark pulse">{{ alerts|length }} alert{% if alerts|length > 1 %}s{% endif %}</span>
+          {% else %}<span class="badge bg-success-lt text-success">OK</span>{% endif %}
+          {% endwith %}
+        </td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{% url 'fleet:driver_detail' pk=driver.pk %}" class="btn btn-sm btn-primary">View</a>
+            <a href="{% url 'fleet:driver_edit' pk=driver.pk %}" class="btn btn-sm btn-outline-secondary"><i class="ti ti-pencil"></i></a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="8" class="text-center text-muted py-5">
+          No drivers found. <a href="{% url 'fleet:driver_create' %}">Add first driver.</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}Daily Check — {{ check.vehicle.registration }}{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1">
+        <a href="{% url 'fleet:vehicle_detail' pk=check.vehicle.pk %}">{{ check.vehicle.registration }}</a> / Daily Check
+      </div>
+      <h2 class="page-title">
+        Daily Check — {{ check.check_date|date:"d M Y" }}
+        {% if check.overall_result == 'pass' %}
+        <span class="badge bg-success ms-2">Pass</span>
+        {% else %}
+        <span class="badge bg-danger ms-2">Fail</span>
+        {% endif %}
+      </h2>
+      <div class="text-muted mt-1">
+        <span class="reg-plate" style="font-size:.8rem;padding:1px 6px">{{ check.vehicle.registration }}</span>
+        {{ check.vehicle.name }} · Driver: {{ check.driver.full_name|default:"Unknown" }}
+      </div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:vehicle_detail' pk=check.vehicle.pk %}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left me-1"></i>Back to Vehicle
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <!-- Summary Info -->
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Check Summary</h3></div>
+      <div class="card-body">
+        <dl class="row g-2">
+          <dt class="col-5 text-muted">Vehicle</dt>
+          <dd class="col-7 fw-medium">{{ check.vehicle }}</dd>
+          <dt class="col-5 text-muted">Driver</dt>
+          <dd class="col-7 fw-medium">{{ check.driver.full_name|default:"—" }}</dd>
+          <dt class="col-5 text-muted">Date</dt>
+          <dd class="col-7">{{ check.check_date|date:"d M Y" }}</dd>
+          <dt class="col-5 text-muted">Odometer</dt>
+          <dd class="col-7">{{ check.odometer|default:"—" }}</dd>
+          <dt class="col-5 text-muted">Fuel Level</dt>
+          <dd class="col-7">{{ check.fuel_level|default:"—" }}</dd>
+          <dt class="col-5 text-muted">Result</dt>
+          <dd class="col-7">
+            {% if check.overall_result == 'pass' %}
+            <span class="badge bg-success"><i class="ti ti-check me-1"></i>Pass</span>
+            {% else %}
+            <span class="badge bg-danger"><i class="ti ti-alert-triangle me-1"></i>Fail — flagged</span>
+            {% endif %}
+          </dd>
+        </dl>
+        {% if check.notes %}
+        <hr>
+        <div class="text-muted small">Notes</div>
+        <div class="mt-1">{{ check.notes }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Checklist Items -->
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-checklist me-2"></i>Checklist Items</h3></div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead><tr><th>Item</th><th>Result</th><th>Notes</th></tr></thead>
+          <tbody>
+          {% for item in check.items.all %}
+          <tr>
+            <td class="fw-medium">{{ item.item_name }}</td>
+            <td>
+              {% if item.status == 'pass' %}<span class="badge bg-success-lt text-success"><i class="ti ti-check me-1"></i>Pass</span>
+              {% elif item.status == 'fail' %}<span class="badge bg-danger"><i class="ti ti-x me-1"></i>Fail</span>
+              {% else %}<span class="badge bg-secondary">N/A</span>{% endif %}
+            </td>
+            <td class="text-muted small">{{ item.notes|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Photos -->
+{% if check.photos.all %}
+<div class="card">
+  <div class="card-header"><h3 class="card-title"><i class="ti ti-camera me-2 text-teal"></i>Check Photos</h3></div>
+  <div class="card-body">
+    <div class="photo-grid">
+      {% for photo in check.photos.all %}
+      <div class="photo-thumb">
+        <a href="{{ photo.photo.url }}" target="_blank">
+          <img src="{{ photo.photo.url }}" alt="{{ photo.caption|default:'Check photo' }}">
+        </a>
+        {% if photo.caption %}<p class="photo-caption">{{ photo.caption }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

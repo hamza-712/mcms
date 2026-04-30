@@ -1,0 +1,1362 @@
+{% extends 'base.html' %}
+{% block title %}Route Planner — Fleet{% endblock %}
+
+{% block content %}
+<!-- Override page padding for full-height map layout -->
+<style>
+  .page-wrapper { padding-bottom: 0 !important; }
+  #planner-wrap {
+    display: flex;
+    gap: 12px;
+    height: calc(100vh - 120px);
+    min-height: 520px;
+  }
+  /* ── Left panel ── */
+  #side-panel {
+    width: 340px;
+    min-width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  /* ── Waypoint list ── */
+  .wp-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 6px 8px;
+    cursor: default;
+    transition: border-color .15s;
+  }
+  .wp-item:hover { border-color: #0ea5e9; }
+  .wp-item.is-dragging { opacity: .5; }
+  .wp-badge {
+    width: 28px; height: 28px; min-width: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .72rem; font-weight: 700; color: #fff;
+  }
+  .wp-address {
+    flex: 1;
+    font-size: .82rem;
+    line-height: 1.3;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wp-address.geocoding { color: #94a3b8; font-style: italic; }
+  .wp-type-badge {
+    font-size: .65rem;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* ── Results table ── */
+  .res-table td { padding: 4px 0; font-size: .85rem; }
+  .res-table td:last-child { text-align: right; font-weight: 600; }
+  /* ── Map ── */
+  #planner-map { flex: 1; border-radius: 8px; }
+  /* ── Mode bar ── */
+  #mode-bar {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    background: rgba(255,255,255,.95);
+    border-radius: 30px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.15);
+    font-size: .8rem;
+    white-space: nowrap;
+  }
+  #mode-bar .mode-btn {
+    border: none;
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: .78rem;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: .55;
+    transition: opacity .15s, background .15s;
+  }
+  #mode-bar .mode-btn.active { opacity: 1; }
+  /* ── Spinner overlay ── */
+  #route-spinner {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    z-index: 1100;
+    background: rgba(255,255,255,.88);
+    padding: .6rem 1.2rem;
+    border-radius: .5rem;
+    font-weight: 600;
+    box-shadow: 0 2px 12px rgba(0,0,0,.15);
+    display: none;
+  }
+  /* ── Search box ── */
+  #search-wrap {
+    position: absolute;
+    top: 12px; left: 12px;
+    z-index: 1000;
+    width: 240px;
+  }
+  #search-wrap input {
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: .82rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    border: 1px solid #cbd5e1;
+  }
+  #search-results {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    margin-top: 4px;
+    display: none;
+  }
+  #search-results .sr-item {
+    padding: 7px 12px;
+    font-size: .8rem;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  #search-results .sr-item:last-child { border-bottom: none; }
+  #search-results .sr-item:hover { background: #f8fafc; }
+</style>
+
+<!-- Page header -->
+<div class="page-header d-print-none mb-2">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1"><a href="{% url 'fleet:route_map' %}">Live Map</a> / Route Planner</div>
+      <h2 class="page-title mb-0"><i class="ti ti-route me-2 text-blue"></i>Route Planner</h2>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:route_map' %}" class="btn btn-outline-secondary btn-sm"><i class="ti ti-map-2 me-1"></i>Live Map</a>
+    </div>
+  </div>
+</div>
+
+<div id="planner-wrap">
+
+  <!-- ── Left side panel ────────────────────────────────────────── -->
+  <div id="side-panel">
+
+    <!-- Vehicle -->
+    <div class="card mb-0">
+      <div class="card-body py-2 px-3">
+        <label class="form-label mb-1" style="font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8">Vehicle</label>
+        <select id="vehicle-select" class="form-select form-select-sm">
+          <option value="">— Select vehicle —</option>
+          {% for v in vehicles %}
+          <option value="{{ v.pk }}"
+            data-euro="{{ v.euro_standard }}"
+            data-fuel="{{ v.fuel_type }}"
+            data-euro-display="{{ v.get_euro_standard_display }}"
+            data-fuel-display="{{ v.get_fuel_type_display }}">
+            {{ v }} — {{ v.registration }}
+          </option>
+          {% endfor %}
+        </select>
+        <div id="ulez-warning" class="mt-2 p-2 rounded" style="display:none;background:#fef3c7;border:1px solid #fbbf24;font-size:.75rem">
+          <i class="ti ti-alert-triangle me-1" style="color:#d97706"></i><span id="ulez-text"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Waypoints list -->
+    <div class="card mb-0 flex-shrink-0">
+      <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center">
+        <span style="font-size:.8rem;font-weight:600">Route Waypoints</span>
+        <div class="d-flex gap-1">
+          <button id="clear-all-btn" class="btn btn-xs btn-ghost-danger" style="font-size:.72rem;padding:2px 6px" title="Clear all">
+            <i class="ti ti-trash"></i>
+          </button>
+          <button id="reverse-btn" class="btn btn-xs btn-ghost-secondary" style="font-size:.72rem;padding:2px 6px" title="Reverse route">
+            <i class="ti ti-arrows-sort"></i>
+          </button>
+        </div>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div id="wp-list" style="min-height:40px">
+          <!-- waypoints rendered here -->
+        </div>
+        <div id="wp-empty" class="text-muted text-center py-2" style="font-size:.8rem">
+          <i class="ti ti-mouse me-1"></i>Click the map to add waypoints
+        </div>
+        <div class="d-flex gap-1 mt-2 flex-wrap">
+          <button id="add-pickup-btn" class="btn btn-xs" style="background:#22c55e;color:#fff;font-size:.72rem;padding:3px 8px;border:none;border-radius:4px">
+            <i class="ti ti-plus"></i> Pickup
+          </button>
+          <button id="add-dropoff-btn" class="btn btn-xs" style="background:#f97316;color:#fff;font-size:.72rem;padding:3px 8px;border:none;border-radius:4px">
+            <i class="ti ti-plus"></i> Drop-off
+          </button>
+          <button id="add-wp-btn" class="btn btn-xs btn-outline-secondary" style="font-size:.72rem;padding:3px 8px">
+            <i class="ti ti-plus"></i> Waypoint
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cost settings -->
+    <div class="card mb-0">
+      <div class="card-header py-2 px-3">
+        <span style="font-size:.8rem;font-weight:600"><i class="ti ti-coin-pound me-1 text-yellow"></i>Cost Settings</span>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div class="row g-2 mb-2">
+          <div class="col">
+            <label class="form-label mb-1" style="font-size:.72rem">Rate/mile (£)</label>
+            <input type="number" id="cpm" class="form-control form-control-sm" value="2.00" step="0.01" min="0">
+          </div>
+          <div class="col">
+            <label class="form-label mb-1" style="font-size:.72rem">Dead mile %</label>
+            <input type="number" id="dmr" class="form-control form-control-sm" value="70" step="1" min="0" max="100">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label mb-1" style="font-size:.72rem">Vehicle factor (×)</label>
+          <input type="number" id="v-factor" class="form-control form-control-sm" value="1.00" step="0.01" min="0.1" title="Optional multiplier for vehicle-specific costs">
+        </div>
+        <div class="mb-2">
+          <label class="form-label mb-1" style="font-size:.72rem">Departure time</label>
+          <input type="datetime-local" id="dep-time" class="form-control form-control-sm">
+        </div>
+        <div class="mb-2">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="use-google-maps" {% if GOOGLE_MAPS_API_KEY %}checked{% endif %}>
+            <label class="form-check-label" style="font-size:.72rem" for="use-google-maps">
+              Use Google Maps (traffic-aware routing)
+              {% if not GOOGLE_MAPS_API_KEY %}<small class="text-muted">(API key required)</small>{% endif %}
+            </label>
+          </div>
+        </div>
+        <div style="font-size:.72rem;color:#64748b;background:#f8fafc;border-radius:4px;padding:5px 8px">
+          (Loaded × rate + Dead × rate × dead%) × vehicle factor
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results-card" class="card mb-0" style="display:none">
+      <div class="card-header py-2 px-3" style="background:#f0fdf4;border-bottom:1px solid #bbf7d0">
+        <span style="font-size:.8rem;font-weight:600;color:#16a34a"><i class="ti ti-check me-1"></i>Route Results</span>
+      </div>
+      <div class="card-body py-2 px-3">
+        <table class="res-table w-100">
+          <tr><td class="text-muted">Loaded Miles</td><td id="r-loaded">—</td></tr>
+          <tr><td class="text-muted">Dead Miles</td><td id="r-dead">—</td></tr>
+          <tr><td class="text-muted">Total Miles</td><td id="r-total">—</td></tr>
+          <tr><td class="text-muted">Duration</td><td id="r-dur">—</td></tr>
+          <tr style="border-top:1px solid #e2e8f0">
+            <td style="font-weight:700;padding-top:6px">Est. Cost</td>
+            <td id="r-cost" style="font-size:1.05rem;color:#16a34a;padding-top:6px">—</td>
+          </tr>
+        </table>
+        <div class="mt-2">
+          <label class="form-label mb-1" style="font-size:.72rem">Notes</label>
+          <textarea id="route-notes" class="form-control form-control-sm" rows="2" placeholder="Optional notes"></textarea>
+        </div>
+        <button id="save-btn" class="btn btn-success btn-sm w-100 mt-2">
+          <i class="ti ti-device-floppy me-1"></i>Save Route
+        </button>
+        <div id="save-msg" class="mt-1" style="display:none;font-size:.78rem"></div>
+      </div>
+    </div>
+
+  </div><!-- /side-panel -->
+
+  <!-- ── Map ────────────────────────────────────────────────────── -->
+  <div style="flex:1;position:relative">
+
+    <!-- Search box -->
+    <div id="search-wrap">
+      <input type="text" id="map-search" class="form-control" placeholder="🔍 Search address…" autocomplete="off">
+      <div id="search-results"></div>
+    </div>
+
+    <!-- Mode bar -->
+    <div id="mode-bar">
+      <span style="color:#64748b;font-size:.75rem">Add:</span>
+      <button class="mode-btn active" data-mode="departure" style="background:#0ea5e9;color:#fff">Departure</button>
+      <button class="mode-btn" data-mode="pickup" style="background:#22c55e;color:#fff">Pickup</button>
+      <button class="mode-btn" data-mode="dropoff" style="background:#f97316;color:#fff">Drop-off</button>
+      <button class="mode-btn" data-mode="return" style="background:#8b5cf6;color:#fff">Return</button>
+    </div>
+
+    <div id="route-spinner"><span class="spinner-border spinner-border-sm me-2"></span>Routing…</div>
+    <div id="planner-map" style="height:100%"></div>
+  </div>
+
+</div>
+
+<!-- CAZ Legend -->
+<div class="card mt-2">
+  <div class="card-body py-2 px-3">
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+      <small class="fw-bold text-muted">Emission Zones:</small>
+      <span class="d-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#dc3545;opacity:.7;display:inline-block"></span><small>London ULEZ</small></span>
+      <span class="d-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#fd7e14;opacity:.7;display:inline-block"></span><small>London CCZ</small></span>
+      <span class="d-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#ffc107;opacity:.7;display:inline-block"></span><small>Birmingham CAZ</small></span>
+      <span class="d-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#6f42c1;opacity:.7;display:inline-block"></span><small>Bath CAZ</small></span>
+      <span class="d-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#0dcaf0;opacity:.7;display:inline-block"></span><small>Bradford CAZ</small></span>
+      <span class="d-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#20c997;opacity:.7;display:inline-block"></span><small>Portsmouth CAZ</small></span>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Google Maps (conditionally loaded) -->
+{% if GOOGLE_MAPS_API_KEY %}
+<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAPS_API_KEY }}&libraries=places,directions&callback=initGoogleMaps"></script>
+{% endif %}
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════════════════════════════════
+var M2MI = 0.000621371;
+var NOMINATIM = 'https://nominatim.openstreetmap.org/';
+var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+var SAVE_URL = '{% url "fleet:route_create" %}';
+var CSRF = '{{ csrf_token }}';
+var GOOGLE_MAPS_API_KEY = '{{ GOOGLE_MAPS_API_KEY }}';
+
+var TYPE_CONFIG = {
+  departure: { color: '#0ea5e9', label: 'A', name: 'Departure' },
+  pickup:    { color: '#22c55e', label: 'P', name: 'Pickup' },
+  dropoff:   { color: '#f97316', label: 'D', name: 'Drop-off' },
+  'return':  { color: '#8b5cf6', label: 'Z', name: 'Return' },
+  waypoint:  { color: '#64748b', label: '·', name: 'Waypoint' },
+};
+
+var CAZ_ZONES = [
+  { name: 'London ULEZ',    lat: 51.5074, lng: -0.1278, radius: 29000, color: '#dc3545' },
+  { name: 'London CCZ',     lat: 51.5074, lng: -0.1278, radius:  5500, color: '#fd7e14' },
+  { name: 'Birmingham CAZ', lat: 52.4862, lng: -1.8904, radius:  4500, color: '#ffc107' },
+  { name: 'Bath CAZ',       lat: 51.3813, lng: -2.3598, radius:  2000, color: '#6f42c1' },
+  { name: 'Bradford CAZ',   lat: 53.7950, lng: -1.7594, radius:  2500, color: '#0dcaf0' },
+  { name: 'Portsmouth CAZ', lat: 50.8198, lng: -1.0880, radius:  3000, color: '#20c997' },
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════════════
+var waypoints = [];  // [{id, type, lat, lng, address, marker}]
+var wpIdSeq = 0;
+var currentMode = 'departure';
+var routeLayer = null;
+var lastRouteData = null;
+var routeDebounce = null;
+var useGoogleMaps = {{ GOOGLE_MAPS_API_KEY|yesno:"true,false" }};
+var googleMap = null;
+var directionsService = null;
+var directionsRenderer = null;
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  GOOGLE MAPS INIT
+// ═══════════════════════════════════════════════════════════════════════════
+function initGoogleMaps() {
+  if (!useGoogleMaps) return;
+
+  // Initialize Google Maps
+  var mapOptions = {
+    zoom: 6,
+    center: { lat: 52.5, lng: -1.5 },
+    mapTypeControl: true,
+    streetViewControl: false,
+    fullscreenControl: true,
+    zoomControl: true,
+    zoomControlOptions: {
+      position: google.maps.ControlPosition.RIGHT_BOTTOM
+    }
+  };
+
+  googleMap = new google.maps.Map(document.getElementById('planner-map'), mapOptions);
+
+  // Initialize Directions Service
+  directionsService = new google.maps.DirectionsService();
+  directionsRenderer = new google.maps.DirectionsRenderer({
+    map: googleMap,
+    suppressMarkers: true, // We'll handle our own markers
+    polylineOptions: {
+      strokeColor: '#0ea5e9',
+      strokeWeight: 5,
+      strokeOpacity: 0.8
+    }
+  });
+
+  // Add CAZ zones
+  CAZ_ZONES.forEach(function(z) {
+    new google.maps.Circle({
+      strokeColor: z.color,
+      strokeOpacity: 0.8,
+      strokeWeight: 2,
+      fillColor: z.color,
+      fillOpacity: 0.1,
+      map: googleMap,
+      center: { lat: z.lat, lng: z.lng },
+      radius: z.radius,
+      clickable: false
+    });
+  });
+
+  // Initialize Places Autocomplete for search
+  initGooglePlacesSearch();
+
+  // Setup search listeners (disable Nominatim when using Google Maps)
+  setupSearchListeners();
+}
+
+function initGooglePlacesSearch() {
+  // Use Geocoding API instead of Places API (works with Directions API)
+  if (!googleMap) return;
+
+  var input = document.getElementById('map-search');
+  var searchDebounce = null;
+
+  // Create dropdown container
+  var dropdown = document.createElement('div');
+  dropdown.id = 'google-places-dropdown';
+  dropdown.style.cssText = 'position:absolute;top:100%;left:0;right:0;background:white;border:1px solid #ccc;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.15);z-index:1000;max-height:200px;overflow-y:auto;display:none;';
+  input.parentNode.style.position = 'relative';
+  input.parentNode.appendChild(dropdown);
+
+  // Geocoding-based search
+  input.addEventListener('input', function() {
+    clearTimeout(searchDebounce);
+    var query = this.value.trim();
+    if (query.length < 3) {
+      dropdown.style.display = 'none';
+      return;
+    }
+
+    searchDebounce = setTimeout(function() {
+      // Enhanced Nominatim search for detailed postcode results
+      var url = NOMINATIM + 'search?q=' + encodeURIComponent(query) +
+                '&format=json&addressdetails=1&limit=10&countrycodes=gb&dedupe=0';
+
+      // For postcodes, try a more specific search
+      if (/^[A-Z]{1,2}\d{1,2}[A-Z]?\s*\d[A-Z]{2}$/i.test(query.trim())) {
+        // UK postcode pattern - try building-level search
+        url = NOMINATIM + 'search?postalcode=' + encodeURIComponent(query.trim()) +
+              '&format=json&addressdetails=1&limit=15&countrycodes=gb&dedupe=0';
+      }
+
+      fetch(url)
+        .then(function(r){ return r.json(); })
+        .then(function(data) {
+          if (!data || data.length === 0) {
+            dropdown.style.display = 'none';
+            return;
+          }
+
+          // Sort results by importance and filter for more relevant addresses
+          data.sort(function(a, b) {
+            // Prefer addresses with house numbers, then streets, then areas
+            var aScore = (a.address && a.address.house_number) ? 3 :
+                        (a.type === 'house' || a.type === 'residential') ? 2 :
+                        (a.type === 'way' || a.type === 'highway') ? 1 : 0;
+            var bScore = (b.address && b.address.house_number) ? 3 :
+                        (b.type === 'house' || b.type === 'residential') ? 2 :
+                        (b.type === 'way' || b.type === 'highway') ? 1 : 0;
+            return bScore - aScore;
+          });
+
+          // Create better formatted display names
+          var results = data.slice(0, 8).map(function(r) {
+            var displayName = r.display_name;
+            if (r.address) {
+              var parts = [];
+              if (r.address.house_number) parts.push(r.address.house_number);
+              if (r.address.road || r.address.footway || r.address.cycleway) parts.push(r.address.road || r.address.footway || r.address.cycleway);
+              if (r.address.suburb || r.address.neighbourhood) parts.push(r.address.suburb || r.address.neighbourhood);
+              if (r.address.city || r.address.town || r.address.village) parts.push(r.address.city || r.address.town || r.address.village);
+              if (r.address.postcode) parts.push(r.address.postcode);
+              if (parts.length > 0) {
+                displayName = parts.join(', ');
+              }
+            }
+            return {
+              lat: r.lat,
+              lon: r.lon,
+              display_name: displayName,
+              original_name: r.display_name
+            };
+          });
+
+          dropdown.innerHTML = results.map(function(r) {
+            return '<div class="places-item" style="padding:8px;cursor:pointer;border-bottom:1px solid #eee;" data-lat="' + r.lat + '" data-lng="' + r.lon + '" data-addr="' + r.original_name + '">' + r.display_name.substring(0, 70) + (r.display_name.length > 70 ? '…' : '') + '</div>';
+          }).join('');
+          dropdown.style.display = 'block';
+
+          dropdown.querySelectorAll('.places-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+              var lat = parseFloat(this.dataset.lat), lng = parseFloat(this.dataset.lng), addr = this.dataset.addr;
+              input.value = '';
+              input.blur();
+              dropdown.style.display = 'none';
+
+              var wp = addWaypoint(lat, lng, currentMode, addr);
+              if (useGoogleMaps) {
+                googleMap.setCenter({ lat: lat, lng: lng });
+                googleMap.setZoom(16);
+              }
+              if (currentMode === 'departure') setMode('pickup');
+            });
+          });
+        })
+        .catch(function() {
+          dropdown.style.display = 'none';
+        });
+    }, 300);
+  });
+
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') dropdown.style.display = 'none';
+  });
+
+  document.addEventListener('click', function(e) {
+    if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+      dropdown.style.display = 'none';
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  LEAFLET MAP INIT (fallback)
+// ═══════════════════════════════════════════════════════════════════════════
+function initLeafletMap() {
+  if (useGoogleMaps) return; // Skip if using Google Maps
+
+  var map = L.map('planner-map', { zoomControl: false }).setView([52.5, -1.5], 6);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  // CAZ zones
+  CAZ_ZONES.forEach(function(z) {
+    L.circle([z.lat, z.lng], {
+      radius: z.radius, color: z.color, fillColor: z.color,
+      fillOpacity: 0.1, weight: 1.5, opacity: 0.55
+    }).addTo(map).bindTooltip(z.name, { sticky: true, className: 'leaflet-tooltip' });
+  });
+
+  // Scale
+  L.control.scale({ imperial: true, metric: true, position: 'bottomleft' }).addTo(map);
+
+  return map;
+}
+
+// Initialize appropriate map
+var map = useGoogleMaps ? null : initLeafletMap();
+
+// Setup search listeners based on map type
+setupSearchListeners();
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  MARKER FACTORY
+// ═══════════════════════════════════════════════════════════════════════════
+function makeIcon(type, index) {
+  var cfg = TYPE_CONFIG[type] || TYPE_CONFIG.waypoint;
+  var lbl = type === 'pickup'  ? 'P' + index :
+            type === 'dropoff' ? 'D' + index :
+            cfg.label;
+
+  if (useGoogleMaps) {
+    return {
+      url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+        '<svg width="30" height="30" xmlns="http://www.w3.org/2000/svg">' +
+        '<circle cx="15" cy="15" r="13" fill="' + cfg.color + '" stroke="#fff" stroke-width="2.5"/>' +
+        '<text x="15" y="19" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">' + lbl + '</text>' +
+        '</svg>'
+      ),
+      scaledSize: new google.maps.Size(30, 30),
+      anchor: new google.maps.Point(15, 15)
+    };
+  } else {
+    return L.divIcon({
+      className: '',
+      html: '<div style="width:30px;height:30px;border-radius:50%;background:' + cfg.color +
+            ';color:#fff;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;' +
+            'border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:grab">' + lbl + '</div>',
+      iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -18]
+    });
+  }
+}
+
+function createMarker(lat, lng, type, index) {
+  var icon = makeIcon(type, index);
+
+  if (useGoogleMaps) {
+    return new google.maps.Marker({
+      position: { lat: lat, lng: lng },
+      map: googleMap,
+      icon: icon,
+      draggable: true,
+      title: TYPE_CONFIG[type].name
+    });
+  } else {
+    return L.marker([lat, lng], { icon: icon, draggable: true });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  WAYPOINT CRUD
+// ═══════════════════════════════════════════════════════════════════════════
+function addWaypoint(lat, lng, type, address) {
+  var id = ++wpIdSeq;
+  var typeIdx = waypoints.filter(function(w){ return w.type === type; }).length + 1;
+  var marker = createMarker(lat, lng, type, typeIdx);
+
+  if (useGoogleMaps) {
+    marker.setMap(googleMap);
+  } else {
+    marker.addTo(map);
+  }
+
+  var wp = { id: id, type: type, lat: lat, lng: lng, address: address || '', marker: marker };
+  waypoints.push(wp);
+
+  // Drag — update coords, re-route, reverse geocode
+  if (useGoogleMaps) {
+    google.maps.event.addListener(marker, 'dragstart', function() {
+      googleMap.setOptions({ draggableCursor: 'grabbing' });
+    });
+    google.maps.event.addListener(marker, 'dragend', function() {
+      googleMap.setOptions({ draggableCursor: '' });
+      var pos = marker.getPosition();
+      wp.lat = pos.lat();
+      wp.lng = pos.lng();
+      wp.address = 'Locating…';
+      renderWpList();
+      reverseGeocode(pos.lat(), pos.lng(), function(addr) {
+        wp.address = addr;
+        renderWpList();
+      });
+      scheduleRoute();
+    });
+  } else {
+    marker.on('dragstart', function() { map.getContainer().style.cursor = 'grabbing'; });
+    marker.on('dragend', function(e) {
+      map.getContainer().style.cursor = '';
+      var latlng = e.target.getLatLng();
+      wp.lat = latlng.lat;
+      wp.lng = latlng.lng;
+      wp.address = 'Locating…';
+      renderWpList();
+      reverseGeocode(latlng.lat, latlng.lng, function(addr) {
+        wp.address = addr;
+        renderWpList();
+      });
+      scheduleRoute();
+    });
+  }
+
+  // Popup: show address + remove button
+  if (useGoogleMaps) {
+    var infoWindow = new google.maps.InfoWindow({
+      content: '<div style="min-width:160px">' +
+        '<div style="font-weight:600;font-size:.85rem;margin-bottom:4px">' +
+        (TYPE_CONFIG[type] ? TYPE_CONFIG[type].name : type) + '</div>' +
+        '<div style="font-size:.8rem;color:#64748b;margin-bottom:8px">' + (wp.address || '…') + '</div>' +
+        '<button onclick="removeWaypoint(' + id + ')" class="btn btn-sm btn-danger w-100">Remove</button>' +
+        '</div>'
+    });
+    marker.addListener('click', function() {
+      infoWindow.open(googleMap, marker);
+    });
+  } else {
+    marker.bindPopup(function() {
+      var div = document.createElement('div');
+      div.style.minWidth = '160px';
+      div.innerHTML = '<div style="font-weight:600;font-size:.85rem;margin-bottom:4px">' +
+        (TYPE_CONFIG[type] ? TYPE_CONFIG[type].name : type) + '</div>' +
+        '<div style="font-size:.8rem;color:#64748b;margin-bottom:8px">' + (wp.address || '…') + '</div>' +
+        '<button onclick="removeWaypoint(' + id + ')" class="btn btn-sm btn-danger w-100">Remove</button>';
+      return div;
+    });
+  }
+
+  renderWpList();
+  scheduleRoute();
+  return wp;
+}
+
+function removeWaypoint(id) {
+  var idx = waypoints.findIndex(function(w){ return w.id === id; });
+  if (idx === -1) return;
+  map.removeLayer(waypoints[idx].marker);
+  waypoints.splice(idx, 1);
+  refreshMarkerIcons();
+  renderWpList();
+  scheduleRoute();
+  map.closePopup();
+}
+
+function clearAll() {
+  waypoints.forEach(function(w){ map.removeLayer(w.marker); });
+  waypoints = [];
+  if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+  lastRouteData = null;
+  renderWpList();
+  document.getElementById('results-card').style.display = 'none';
+}
+
+function refreshMarkerIcons() {
+  var typeCount = {};
+  waypoints.forEach(function(wp) {
+    typeCount[wp.type] = (typeCount[wp.type] || 0) + 1;
+    wp.marker.setIcon(makeIcon(wp.type, typeCount[wp.type]));
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  RENDER WAYPOINT LIST
+// ═══════════════════════════════════════════════════════════════════════════
+function renderWpList() {
+  var list = document.getElementById('wp-list');
+  var empty = document.getElementById('wp-empty');
+  if (!waypoints.length) { list.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  var typeCount = {};
+  list.innerHTML = waypoints.map(function(wp) {
+    typeCount[wp.type] = (typeCount[wp.type] || 0) + 1;
+    var cfg = TYPE_CONFIG[wp.type] || TYPE_CONFIG.waypoint;
+    var lbl = wp.type === 'pickup'  ? 'P' + typeCount[wp.type] :
+              wp.type === 'dropoff' ? 'D' + typeCount[wp.type] :
+              cfg.label;
+    var addr = wp.address || '<span class="geocoding">Locating…</span>';
+    var typeBadge = '<span class="wp-type-badge" style="background:' + cfg.color + '20;color:' + cfg.color + '">' + cfg.name + '</span>';
+    return '<div class="wp-item mb-1" data-id="' + wp.id + '">' +
+      '<div class="wp-badge" style="background:' + cfg.color + '">' + lbl + '</div>' +
+      '<div class="wp-address" style="flex:1">' + addr + '</div>' +
+      typeBadge +
+      '<button onclick="removeWaypoint(' + wp.id + ')" style="background:none;border:none;color:#cbd5e1;padding:0 2px;cursor:pointer;font-size:1rem" title="Remove">×</button>' +
+      '</div>';
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  MAP CLICK → ADD WAYPOINT
+// ═══════════════════════════════════════════════════════════════════════════
+if (!useGoogleMaps) {
+  map.on('click', function(e) {
+    var lat = e.latlng.lat, lng = e.latlng.lng;
+
+    // Auto-switch mode: if departure already placed, jump to pickup; if return placed, stay on return (only one)
+    var mode = currentMode;
+    var hasDepart = waypoints.some(function(w){ return w.type === 'departure'; });
+    var hasReturn = waypoints.some(function(w){ return w.type === 'return'; });
+
+    if (mode === 'departure' && hasDepart) mode = 'pickup';
+    if (mode === 'return' && hasReturn) {
+      // Move existing return marker
+      var existing = waypoints.find(function(w){ return w.type === 'return'; });
+      existing.lat = lat; existing.lng = lng;
+      existing.marker.setLatLng([lat, lng]);
+      existing.address = 'Locating…';
+      renderWpList();
+      reverseGeocode(lat, lng, function(addr){ existing.address = addr; renderWpList(); });
+      scheduleRoute();
+      return;
+    }
+
+    var wp = addWaypoint(lat, lng, mode, 'Locating…');
+    reverseGeocode(lat, lng, function(addr){ wp.address = addr; renderWpList(); });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  MODE BAR
+// ═══════════════════════════════════════════════════════════════════════════
+document.querySelectorAll('.mode-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    currentMode = this.dataset.mode;
+    document.querySelectorAll('.mode-btn').forEach(function(b){ b.classList.remove('active'); b.style.opacity = '.55'; });
+    this.classList.add('active'); this.style.opacity = '1';
+  });
+});
+
+// Panel add-type buttons
+document.getElementById('add-pickup-btn').addEventListener('click', function() { setMode('pickup'); });
+document.getElementById('add-dropoff-btn').addEventListener('click', function() { setMode('dropoff'); });
+document.getElementById('add-wp-btn').addEventListener('click', function() { setMode('waypoint'); });
+function setMode(m) {
+  currentMode = m;
+  document.querySelectorAll('.mode-btn').forEach(function(b){
+    var active = b.dataset.mode === m;
+    b.classList.toggle('active', active);
+    b.style.opacity = active ? '1' : '.55';
+  });
+}
+
+// Clear / Reverse
+document.getElementById('clear-all-btn').addEventListener('click', function() {
+  if (waypoints.length && !confirm('Clear all waypoints?')) return;
+  clearAll();
+});
+document.getElementById('reverse-btn').addEventListener('click', function() {
+  if (waypoints.length < 2) return;
+  waypoints.reverse();
+  // Swap departure/return types
+  waypoints.forEach(function(wp) {
+    if (wp.type === 'departure') wp.type = 'return';
+    else if (wp.type === 'return') wp.type = 'departure';
+  });
+  refreshMarkerIcons();
+  renderWpList();
+  scheduleRoute();
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  MAP SEARCH
+// ═══════════════════════════════════════════════════════════════════════════
+var searchDebounce = null;
+function setupSearchListeners() {
+  var input = document.getElementById('map-search');
+
+  // Remove existing listeners first
+  input.removeEventListener('input', handleNominatimSearch);
+  input.removeEventListener('keydown', handleSearchKeydown);
+
+  if (!useGoogleMaps) {
+    // Use Nominatim search when not using Google Maps
+    input.addEventListener('input', handleNominatimSearch);
+    input.addEventListener('keydown', handleSearchKeydown);
+  }
+}
+
+function handleNominatimSearch() {
+  clearTimeout(searchDebounce);
+  var q = this.value.trim();
+  if (q.length < 2) { document.getElementById('search-results').style.display = 'none'; return; }
+  searchDebounce = setTimeout(function() { doNominatimSearch(q); }, 200);
+}
+
+function handleSearchKeydown(e) {
+  if (e.key === 'Escape') { document.getElementById('search-results').style.display = 'none'; }
+}
+
+function doNominatimSearch(q) {
+  fetch(NOMINATIM + 'search?q=' + encodeURIComponent(q) + '&format=json&limit=5&countrycodes=gb')
+    .then(function(r){ return r.json(); })
+    .then(function(data) {
+      var box = document.getElementById('search-results');
+      if (!data.length) { box.style.display = 'none'; return; }
+      box.innerHTML = data.map(function(d) {
+        return '<div class="sr-item" data-lat="' + d.lat + '" data-lng="' + d.lon + '" data-name="' + encodeURIComponent(d.display_name) + '">' +
+          d.display_name.substring(0, 60) + (d.display_name.length > 60 ? '…' : '') + '</div>';
+      }).join('');
+      box.style.display = 'block';
+      box.querySelectorAll('.sr-item').forEach(function(item) {
+        item.addEventListener('click', function() {
+          var lat = parseFloat(this.dataset.lat), lng = parseFloat(this.dataset.lng);
+          var name = decodeURIComponent(this.dataset.name);
+          box.style.display = 'none';
+          document.getElementById('map-search').value = '';
+          if (useGoogleMaps) {
+            googleMap.setView({ lat: lat, lng: lng }, 13);
+          } else {
+            map.setView([lat, lng], 13);
+          }
+          // Add as waypoint in current mode
+          var wp = addWaypoint(lat, lng, currentMode, name);
+          // Auto-advance mode
+          if (currentMode === 'departure') setMode('pickup');
+        });
+      });
+    }).catch(function(){});
+}
+
+// Close search on map click (only for Leaflet)
+if (!useGoogleMaps) {
+  map.on('click', function() { document.getElementById('search-results').style.display = 'none'; });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  REVERSE GEOCODE
+// ═══════════════════════════════════════════════════════════════════════════
+function reverseGeocode(lat, lng, cb) {
+  fetch(NOMINATIM + 'reverse?lat=' + lat + '&lon=' + lng + '&format=json')
+    .then(function(r){ return r.json(); })
+    .then(function(d){ cb(d.display_name ? d.display_name.substring(0,80) : lat.toFixed(4)+', '+lng.toFixed(4)); })
+    .catch(function(){ cb(lat.toFixed(4) + ', ' + lng.toFixed(4)); });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  OSRM ROUTING (auto-triggered)
+// ═══════════════════════════════════════════════════════════════════════════
+function scheduleRoute() {
+  clearTimeout(routeDebounce);
+  if (waypoints.length < 2) {
+    // Clear route layers for both map types
+    if (useGoogleMaps) {
+      if (directionsRenderer) {
+        directionsRenderer.setDirections({ routes: [] });
+      }
+      // Clear OSRM route on Google Maps
+      if (window.osrmRouteLayer) {
+        window.osrmRouteLayer.setMap(null);
+        window.osrmRouteLayer = null;
+      }
+    } else {
+      if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+    }
+    document.getElementById('results-card').style.display = 'none';
+    return;
+  }
+  routeDebounce = setTimeout(calcRoute, 600);
+}
+
+function calcRoute() {
+  if (waypoints.length < 2) return;
+  document.getElementById('route-spinner').style.display = 'block';
+
+  if (useGoogleMaps && directionsService) {
+    // Use Google Directions API
+    calcGoogleRoute();
+  } else {
+    // Use OSRM
+    calcOSRMRoute();
+  }
+}
+
+function calcOSRMRoute() {
+  var coordStr = waypoints.map(function(w){ return w.lng + ',' + w.lat; }).join(';');
+  var url = OSRM + coordStr + '?overview=full&geometries=geojson&steps=false';
+
+  fetch(url)
+    .then(function(r){ return r.json(); })
+    .then(function(data) {
+      document.getElementById('route-spinner').style.display = 'none';
+      if (!data.routes || !data.routes.length) return;
+      var route = data.routes[0];
+      var totalMiles = route.distance * M2MI;
+      var durSecs = route.duration;
+
+      // Loaded = all legs except last; dead = last leg (return)
+      var loadedM = 0, deadM = 0;
+      if (route.legs.length > 1) {
+        for (var i = 0; i < route.legs.length - 1; i++) loadedM += route.legs[i].distance;
+        deadM = route.legs[route.legs.length - 1].distance;
+      } else {
+        loadedM = route.distance;
+      }
+      var loadedMi = loadedM * M2MI, deadMi = deadM * M2MI;
+
+      var cpm = parseFloat(document.getElementById('cpm').value) || 0;
+      var dmr = (parseFloat(document.getElementById('dmr').value) || 70) / 100;
+      var vFactor = parseFloat(document.getElementById('v-factor').value) || 1.0;
+      var cost = ((loadedMi * cpm) + (deadMi * cpm * dmr)) * vFactor;
+
+      var durH = Math.floor(durSecs / 3600), durMin = Math.floor((durSecs % 3600) / 60);
+      var durStr = (durH ? durH + 'h ' : '') + durMin + 'min';
+
+      document.getElementById('r-loaded').textContent = loadedMi.toFixed(1) + ' mi';
+      document.getElementById('r-dead').textContent = deadMi.toFixed(1) + ' mi';
+      document.getElementById('r-total').textContent = totalMiles.toFixed(1) + ' mi';
+      document.getElementById('r-dur').textContent = durStr;
+      document.getElementById('r-cost').textContent = '£' + cost.toFixed(2);
+      document.getElementById('results-card').style.display = 'block';
+
+      lastRouteData = { loadedMi: loadedMi, deadMi: deadMi, totalMi: totalMiles, cost: cost, cpm: cpm, dmr: dmr, vFactor: vFactor };
+
+      // Draw route
+      if (useGoogleMaps) {
+        // Render OSRM route on Google Maps as fallback
+        if (directionsRenderer) {
+          directionsRenderer.setMap(null);
+        }
+
+        // Convert OSRM GeoJSON to Google Maps polyline
+        var coordinates = route.geometry.coordinates.map(function(coord) {
+          return { lat: coord[1], lng: coord[0] };
+        });
+
+        var osrmPolyline = new google.maps.Polyline({
+          path: coordinates,
+          geodesic: true,
+          strokeColor: '#0ea5e9',
+          strokeOpacity: 0.85,
+          strokeWeight: 5
+        });
+
+        osrmPolyline.setMap(googleMap);
+
+        // Store reference for cleanup
+        if (window.osrmRouteLayer) {
+          window.osrmRouteLayer.setMap(null);
+        }
+        window.osrmRouteLayer = osrmPolyline;
+
+        // Fit map to route bounds
+        var bounds = new google.maps.LatLngBounds();
+        coordinates.forEach(function(coord) {
+          bounds.extend(coord);
+        });
+        waypoints.forEach(function(wp) {
+          bounds.extend({ lat: wp.lat, lng: wp.lng });
+        });
+        googleMap.fitBounds(bounds);
+
+      } else {
+        // Render on Leaflet map
+        if (routeLayer) map.removeLayer(routeLayer);
+        routeLayer = L.geoJSON(route.geometry, {
+          style: { color: '#0ea5e9', weight: 5, opacity: .85, lineCap: 'round', lineJoin: 'round' }
+        }).addTo(map);
+
+        // Fit map to route + markers
+        var allBounds = routeLayer.getBounds();
+        waypoints.forEach(function(w){ allBounds.extend([w.lat, w.lng]); });
+        map.fitBounds(allBounds, { padding: [40, 40] });
+      }
+    })
+    .catch(function(){ document.getElementById('route-spinner').style.display = 'none'; });
+}
+
+function calcGoogleRoute() {
+  var depTime = document.getElementById('dep-time').value;
+  var request = {
+    origin: { lat: waypoints[0].lat, lng: waypoints[0].lng },
+    destination: { lat: waypoints[waypoints.length - 1].lat, lng: waypoints[waypoints.length - 1].lng },
+    waypoints: waypoints.slice(1, -1).map(function(wp) {
+      return { location: { lat: wp.lat, lng: wp.lng }, stopover: true };
+    }),
+    travelMode: google.maps.TravelMode.DRIVING,
+    drivingOptions: depTime ? {
+      departureTime: new Date(depTime),
+      trafficModel: google.maps.TrafficModel.BEST_GUESS
+    } : undefined,
+    provideRouteAlternatives: true,
+    unitSystem: google.maps.UnitSystem.IMPERIAL
+  };
+
+  directionsService.route(request, function(result, status) {
+    document.getElementById('route-spinner').style.display = 'none';
+
+    if (status !== google.maps.DirectionsStatus.OK) {
+      console.warn('Google Directions API failed:', status, '- falling back to OSRM routing');
+      // Fallback to OSRM routing for Google Maps mode
+      calcOSRMRoute();
+      return;
+    }
+
+    var route = result.routes[0]; // Use first/best route
+    var totalMiles = 0, totalDuration = 0;
+    var loadedMiles = 0, deadMiles = 0;
+
+    // Calculate distances: loaded = all legs except last, dead = last leg
+    route.legs.forEach(function(leg, index) {
+      var miles = leg.distance.value * 0.000621371; // meters to miles
+      totalMiles += miles;
+      totalDuration += leg.duration.value;
+
+      if (index < route.legs.length - 1) {
+        loadedMiles += miles;
+      } else {
+        deadMiles = miles;
+      }
+    });
+
+    var cpm = parseFloat(document.getElementById('cpm').value) || 0;
+    var dmr = (parseFloat(document.getElementById('dmr').value) || 70) / 100;
+    var vFactor = parseFloat(document.getElementById('v-factor').value) || 1.0;
+    var cost = ((loadedMiles * cpm) + (deadMiles * cpm * dmr)) * vFactor;
+
+    var durH = Math.floor(totalDuration / 3600), durMin = Math.floor((totalDuration % 3600) / 60);
+    var durStr = (durH ? durH + 'h ' : '') + durMin + 'min';
+
+    // Update UI
+    document.getElementById('r-loaded').textContent = loadedMiles.toFixed(1) + ' mi';
+    document.getElementById('r-dead').textContent = deadMiles.toFixed(1) + ' mi';
+    document.getElementById('r-total').textContent = totalMiles.toFixed(1) + ' mi';
+    document.getElementById('r-dur').textContent = durStr;
+    document.getElementById('r-cost').textContent = '£' + cost.toFixed(2);
+    document.getElementById('results-card').style.display = 'block';
+
+    lastRouteData = { loadedMi: loadedMiles, deadMi: deadMiles, totalMi: totalMiles, cost: cost, cpm: cpm, dmr: dmr, vFactor: vFactor };
+
+    // Render route on map
+    directionsRenderer.setDirections(result);
+    directionsRenderer.setRouteIndex(0); // Show first route
+
+    // Fit map to route bounds
+    var bounds = new google.maps.LatLngBounds();
+    route.overview_path.forEach(function(point) {
+      bounds.extend(point);
+    });
+    // Include all waypoints in bounds
+    waypoints.forEach(function(wp) {
+      bounds.extend(new google.maps.LatLng(wp.lat, wp.lng));
+    });
+    googleMap.fitBounds(bounds);
+  });
+}
+
+// Recalculate when cost inputs change
+document.getElementById('cpm').addEventListener('input', scheduleRoute);
+document.getElementById('dmr').addEventListener('input', scheduleRoute);
+document.getElementById('v-factor').addEventListener('input', scheduleRoute);
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  VEHICLE ULEZ CHECK
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById('vehicle-select').addEventListener('change', function() {
+  var opt = this.options[this.selectedIndex];
+  var euro = opt.dataset.euro || '', fuel = opt.dataset.fuel || '';
+  var safe = (fuel === 'electric') ||
+             (fuel === 'diesel' && euro === 'euro6') ||
+             (fuel === 'petrol' && ['euro4','euro5','euro6'].indexOf(euro) > -1) ||
+             (fuel === 'hybrid' && ['euro5','euro6'].indexOf(euro) > -1);
+  var warn = document.getElementById('ulez-warning');
+  if (!this.value || safe) { warn.style.display = 'none'; return; }
+  warn.style.display = 'block';
+  document.getElementById('ulez-text').textContent =
+    opt.dataset.euroDisplay + ' ' + opt.dataset.fuelDisplay + ' may face ULEZ/CAZ charges.';
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  GOOGLE MAPS TOGGLE
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById('use-google-maps').addEventListener('change', function() {
+  var wasUsingGoogle = useGoogleMaps;
+  useGoogleMaps = this.checked;
+
+  if (useGoogleMaps && !wasUsingGoogle) {
+    // Switching to Google Maps
+    if (!googleMap) {
+      // Google Maps not loaded yet, wait for initGoogleMaps callback
+      return;
+    }
+    switchToGoogleMaps();
+  } else if (!useGoogleMaps && wasUsingGoogle) {
+    // Switching to Leaflet
+    switchToLeaflet();
+  }
+});
+
+function switchToGoogleMaps() {
+  // Clear Leaflet markers and route (only if Leaflet map exists)
+  if (map && !useGoogleMaps) {
+    waypoints.forEach(function(wp) {
+      if (wp.marker) map.removeLayer(wp.marker);
+    });
+    if (routeLayer) {
+      map.removeLayer(routeLayer);
+      routeLayer = null;
+    }
+  }
+
+  // Clear any existing OSRM route on Google Maps
+  if (window.osrmRouteLayer) {
+    window.osrmRouteLayer.setMap(null);
+    window.osrmRouteLayer = null;
+  }
+
+  // Clear Google Maps directions
+  if (directionsRenderer) {
+    directionsRenderer.setMap(null);
+  }
+  document.getElementById('planner-map').innerHTML = '';
+  googleMap = new google.maps.Map(document.getElementById('planner-map'), {
+    zoom: 6,
+    center: { lat: 52.5, lng: -1.5 },
+    mapTypeControl: true,
+    streetViewControl: false,
+    fullscreenControl: true,
+    zoomControl: true,
+    zoomControlOptions: {
+      position: google.maps.ControlPosition.RIGHT_BOTTOM
+    }
+  });
+
+  // Reinitialize Directions
+  directionsService = new google.maps.DirectionsService();
+  directionsRenderer = new google.maps.DirectionsRenderer({
+    map: googleMap,
+    suppressMarkers: true,
+    polylineOptions: {
+      strokeColor: '#0ea5e9',
+      strokeWeight: 5,
+      strokeOpacity: 0.8
+    }
+  });
+
+  // Add CAZ zones
+  CAZ_ZONES.forEach(function(z) {
+    new google.maps.Circle({
+      strokeColor: z.color,
+      strokeOpacity: 0.8,
+      strokeWeight: 2,
+      fillColor: z.color,
+      fillOpacity: 0.1,
+      map: googleMap,
+      center: { lat: z.lat, lng: z.lng },
+      radius: z.radius,
+      clickable: false
+    });
+  });
+
+  // Recreate markers and route
+  waypoints.forEach(function(wp, index) {
+    var typeIdx = waypoints.filter(function(w){ return w.type === wp.type; }).length;
+    wp.marker = createMarker(wp.lat, wp.lng, wp.type, typeIdx);
+    wp.marker.setMap(googleMap);
+
+    // Reattach drag listeners
+    google.maps.event.addListener(wp.marker, 'dragend', function() {
+      var pos = wp.marker.getPosition();
+      wp.lat = pos.lat();
+      wp.lng = pos.lng();
+      wp.address = 'Locating…';
+      renderWpList();
+      reverseGeocode(pos.lat(), pos.lng(), function(addr) {
+        wp.address = addr;
+        renderWpList();
+      });
+      scheduleRoute();
+    });
+  });
+
+  // Add click handler for Google Maps
+  google.maps.event.addListener(googleMap, 'click', function(e) {
+    var lat = e.latLng.lat(), lng = e.latLng.lng();
+
+    // Auto-switch mode: if departure already placed, jump to pickup; if return placed, stay on return (only one)
+    var mode = currentMode;
+    var hasDepart = waypoints.some(function(w){ return w.type === 'departure'; });
+    var hasReturn = waypoints.some(function(w){ return w.type === 'return'; });
+
+    if (mode === 'departure' && hasDepart) mode = 'pickup';
+    if (mode === 'return' && hasReturn) {
+      // Move existing return marker
+      var existing = waypoints.find(function(w){ return w.type === 'return'; });
+      existing.lat = lat; existing.lng = lng;
+      existing.marker.setPosition({ lat: lat, lng: lng });
+      existing.address = 'Locating…';
+      renderWpList();
+      reverseGeocode(lat, lng, function(addr){ existing.address = addr; renderWpList(); });
+      scheduleRoute();
+      return;
+    }
+
+    var wp = addWaypoint(lat, lng, mode, 'Locating…');
+    reverseGeocode(lat, lng, function(addr){ wp.address = addr; renderWpList(); });
+  });
+}
+
+function switchToLeaflet() {
+  // Clear Google Maps markers and route
+  waypoints.forEach(function(wp) {
+    if (wp.marker) wp.marker.setMap(null);
+  });
+  if (directionsRenderer) {
+    directionsRenderer.setMap(null);
+  }
+
+  // Hide Google Maps, show Leaflet
+  document.getElementById('planner-map').innerHTML = '';
+  map = initLeafletMap();
+
+  // Recreate markers and route
+  waypoints.forEach(function(wp, index) {
+    var typeIdx = waypoints.filter(function(w){ return w.type === wp.type; }).length;
+    wp.marker = createMarker(wp.lat, wp.lng, wp.type, typeIdx);
+    wp.marker.addTo(map);
+
+    // Reattach drag listeners
+    wp.marker.on('dragend', function(e) {
+      var latlng = e.target.getLatLng();
+      wp.lat = latlng.lat;
+      wp.lng = latlng.lng;
+      wp.address = 'Locating…';
+      renderWpList();
+      reverseGeocode(latlng.lat, latlng.lng, function(addr) {
+        wp.address = addr;
+        renderWpList();
+      });
+      scheduleRoute();
+    });
+  });
+
+  // Recalculate route if waypoints exist
+  if (waypoints.length >= 2) {
+    scheduleRoute();
+  }
+
+  // Setup search listeners (enable Nominatim when using Leaflet)
+  setupSearchListeners();
+
+  // Add map click handler to close search results
+  map.on('click', function() { document.getElementById('search-results').style.display = 'none'; });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SAVE ROUTE
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById('save-btn').addEventListener('click', function() {
+  if (!lastRouteData) return;
+  var veh = document.getElementById('vehicle-select').value;
+  if (!veh) { alert('Please select a vehicle.'); return; }
+  var dep = waypoints.find(function(w){ return w.type === 'departure'; });
+  var payload = {
+    vehicle_id: veh,
+    departure_location: dep ? dep.address : (waypoints[0] ? waypoints[0].address : ''),
+    departure_lat: dep ? dep.lat : null,
+    departure_lng: dep ? dep.lng : null,
+    departure_time: document.getElementById('dep-time').value || null,
+    planned_miles: lastRouteData.totalMi.toFixed(1),
+    dead_miles: lastRouteData.deadMi.toFixed(1),
+    cost_per_mile: lastRouteData.cpm,
+    dead_mile_rate: lastRouteData.dmr,
+    notes: document.getElementById('route-notes').value,
+    stops: waypoints.map(function(w, i) {
+      return { stop_type: w.type === 'departure' || w.type === 'return' ? 'waypoint' : w.type,
+               order: i, address: w.address, lat: w.lat, lng: w.lng };
+    }),
+  };
+  var btn = this;
+  btn.disabled = true; btn.textContent = 'Saving…';
+  fetch(SAVE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body: JSON.stringify(payload),
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(data) {
+    btn.disabled = false; btn.innerHTML = '<i class="ti ti-device-floppy me-1"></i>Save Route';
+    var msg = document.getElementById('save-msg');
+    msg.style.display = 'block';
+    if (data.ok) {
+      msg.innerHTML = '<span style="color:#16a34a"><i class="ti ti-check me-1"></i>Saved! <a href="' + data.map_url + '">View on Live Map →</a></span>';
+    } else {
+      msg.innerHTML = '<span style="color:#dc2626">' + (data.error || 'Save failed.') + '</span>';
+    }
+  })
+  .catch(function() {
+    btn.disabled = false; btn.innerHTML = '<i class="ti ti-device-floppy me-1"></i>Save Route';
+    document.getElementById('save-msg').innerHTML = '<span style="color:#dc2626">Network error.</span>';
+    document.getElementById('save-msg').style.display = 'block';
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,248 @@
+{% load auth_tags %}
+<aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
+  <div class="container-fluid">
+    <!-- Mobile toggle -->
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar-menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <!-- Brand -->
+    <h1 class="navbar-brand navbar-brand-autodark">
+      <a href="{% url 'dashboard:dashboard' %}" class="text-white text-decoration-none d-flex align-items-center gap-2">
+        <i class="ti ti-package fs-2"></i>
+        <span class="fw-bold">MCMS</span>
+      </a>
+    </h1>
+
+    <!-- User info (mobile) -->
+    <div class="navbar-nav flex-row d-lg-none">
+      <div class="nav-item dropdown">
+        <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown">
+          <span class="avatar avatar-sm">{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}</span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-end">
+          <a href="{% url 'core:profile' %}" class="dropdown-item">Profile</a>
+          <a href="{% url 'core:logout' %}" class="dropdown-item text-danger">Logout</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav Links -->
+    <div class="collapse navbar-collapse" id="navbar-menu">
+      <ul class="navbar-nav pt-lg-3">
+
+        <!-- Dashboard -->
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:dashboard' %}">
+            <span class="nav-link-icon"><i class="ti ti-layout-dashboard"></i></span>
+            <span class="nav-link-title">Dashboard</span>
+          </a>
+        </li>
+
+        {% if request.user|has_any_role:'ADMIN,STAFF,AGENT_UK,AGENT_PK' %}
+        <!-- Bookings -->
+        <li class="nav-item dropdown {% if request.resolver_match.namespace == 'invoices' %}active{% endif %}">
+          <a class="nav-link dropdown-toggle" href="#navbar-bookings" data-bs-toggle="dropdown" role="button">
+            <span class="nav-link-icon"><i class="ti ti-files"></i></span>
+            <span class="nav-link-title">Bookings</span>
+          </a>
+          <div class="dropdown-menu">
+            <a class="dropdown-item" href="{% url 'invoices:list' %}">Parcel Invoices</a>
+            <a class="dropdown-item" href="{% url 'invoices:custom_list' %}">Custom Invoices</a>
+            <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="{% url 'invoices:create' %}">+ New Invoice</a>
+          </div>
+        </li>
+
+        <!-- Customers -->
+        <li class="nav-item dropdown {% if request.resolver_match.namespace == 'customers' %}active{% endif %}">
+          <a class="nav-link dropdown-toggle" href="#navbar-customers" data-bs-toggle="dropdown" role="button">
+            <span class="nav-link-icon"><i class="ti ti-users"></i></span>
+            <span class="nav-link-title">Customers</span>
+          </a>
+          <div class="dropdown-menu">
+            <a class="dropdown-item" href="{% url 'customers:list' %}">Customer List</a>
+            <a class="dropdown-item" href="{% url 'customers:create' %}">+ New Customer</a>
+          </div>
+        </li>
+        {% endif %}
+
+        {% if request.user|has_role:'ADMIN' %}
+        <!-- Catalog -->
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'catalog' %}active{% endif %}" href="{% url 'catalog:list' %}">
+            <span class="nav-link-icon"><i class="ti ti-list-details"></i></span>
+            <span class="nav-link-title">Item Catalog</span>
+          </a>
+        </li>
+        {% endif %}
+
+        {% if request.user|has_any_role:'ADMIN,STAFF' %}
+        <!-- Fleet Section -->
+        <li class="nav-item mt-2">
+          <div class="nav-link-title text-uppercase text-muted fw-bold" style="font-size:.68rem;letter-spacing:.08em;padding:.5rem 1rem;">Fleet Management</div>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'fleet:dashboard' %}">
+            <span class="nav-link-icon"><i class="ti ti-gauge"></i></span>
+            <span class="nav-link-title">Fleet Overview</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'vehicle' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:vehicle_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-truck"></i></span>
+            <span class="nav-link-title">Vehicles</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'driver' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:driver_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-id-badge"></i></span>
+            <span class="nav-link-title">Drivers</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'fine' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:fine_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-receipt-tax"></i></span>
+            <span class="nav-link-title">Fines</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'wage' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:wage_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-coin-pound"></i></span>
+            <span class="nav-link-title">Wages</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'leave' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:leave_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-calendar-off"></i></span>
+            <span class="nav-link-title">Leave</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'contract' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:contract_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-file-invoice"></i></span>
+            <span class="nav-link-title">Contracts</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'company_doc' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:company_doc_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-folder"></i></span>
+            <span class="nav-link-title">Company Docs</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and request.resolver_match.url_name == 'route_map' %}active{% endif %}" href="{% url 'fleet:route_map' %}">
+            <span class="nav-link-icon"><i class="ti ti-map-2"></i></span>
+            <span class="nav-link-title">Live Route Map</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and request.resolver_match.url_name == 'route_plan' %}active{% endif %}" href="{% url 'fleet:route_plan' %}">
+            <span class="nav-link-icon"><i class="ti ti-route"></i></span>
+            <span class="nav-link-title">Route Planner</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'mindmap' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:fleet_mindmap' %}">
+            <span class="nav-link-icon"><i class="ti ti-sitemap"></i></span>
+            <span class="nav-link-title">Fleet Mind Map</span>
+          </a>
+        </li>
+        {% endif %}
+
+        {% if request.user|has_any_role:'ADMIN,STAFF' %}
+        <!-- Operations Section -->
+        <li class="nav-item mt-2">
+          <div class="nav-link-title text-uppercase text-muted fw-bold" style="font-size:.68rem;letter-spacing:.08em;padding:.5rem 1rem;">Operations</div>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and 'job' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'operations:job_entry' %}">
+            <span class="nav-link-icon"><i class="ti ti-clipboard-list"></i></span>
+            <span class="nav-link-title">Job Entry</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and request.resolver_match.url_name == 'job_list' %}active{% endif %}" href="{% url 'operations:job_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-list-check"></i></span>
+            <span class="nav-link-title">Job Records</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and 'client' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'operations:client_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-building"></i></span>
+            <span class="nav-link-title">Client Accounts</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and request.resolver_match.url_name == 'accounts_summary' %}active{% endif %}" href="{% url 'operations:accounts_summary' %}">
+            <span class="nav-link-icon"><i class="ti ti-chart-bar"></i></span>
+            <span class="nav-link-title">P&amp;L Summary</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and request.resolver_match.url_name == 'accounts_trend' %}active{% endif %}" href="{% url 'operations:accounts_trend' %}">
+            <span class="nav-link-icon"><i class="ti ti-trending-up"></i></span>
+            <span class="nav-link-title">Revenue Trend</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and 'payroll' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'operations:payroll_list' %}">
+            <span class="nav-link-icon"><i class="ti ti-coin-pound"></i></span>
+            <span class="nav-link-title">Payroll</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and request.resolver_match.url_name == 'pivot_table' %}active{% endif %}" href="{% url 'operations:pivot_table' %}">
+            <span class="nav-link-icon"><i class="ti ti-table"></i></span>
+            <span class="nav-link-title">Pivot Table</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and request.resolver_match.url_name == 'van_availability' %}active{% endif %}" href="{% url 'operations:van_availability' %}">
+            <span class="nav-link-icon"><i class="ti ti-calendar-stats"></i></span>
+            <span class="nav-link-title">Availability</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'operations' and request.resolver_match.url_name == 'service_schedule' %}active{% endif %}" href="{% url 'operations:service_schedule' %}">
+            <span class="nav-link-icon"><i class="ti ti-tool"></i></span>
+            <span class="nav-link-title">Service Schedule</span>
+          </a>
+        </li>
+        {% endif %}
+
+        {% if request.user|has_any_role:'ADMIN,STAFF' %}
+        <!-- Contacts -->
+        <li class="nav-item mt-2">
+          <div class="nav-link-title text-uppercase text-muted fw-bold" style="font-size:.68rem;letter-spacing:.08em;padding:.5rem 1rem;">Directory</div>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'contacts' %}active{% endif %}" href="{% url 'contacts:list' %}">
+            <span class="nav-link-icon"><i class="ti ti-address-book"></i></span>
+            <span class="nav-link-title">Contacts</span>
+          </a>
+        </li>
+        {% endif %}
+
+        {% if request.user|has_role:'ADMIN' %}
+        <li class="nav-item mt-2">
+          <div class="nav-link-title text-uppercase text-muted fw-bold" style="font-size:.68rem;letter-spacing:.08em;padding:.5rem 1rem;">Administration</div>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.namespace == 'fleet' and 'alert' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'fleet:alert_settings' %}">
+            <span class="nav-link-icon"><i class="ti ti-bell-cog"></i></span>
+            <span class="nav-link-title">Alert Settings</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="/admin/">
+            <span class="nav-link-icon"><i class="ti ti-settings"></i></span>
+            <span class="nav-link-title">Admin Panel</span>
+          </a>
+        </li>
+        {% endif %}
+
+      </ul>
+    </div><!-- /collapse -->
+  </div>
+</aside>

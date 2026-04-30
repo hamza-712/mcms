@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Customers — MCMS{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Customers</h2>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'customers:create' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>New Customer
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Search -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <div class="input-icon flex-grow-1" style="max-width:320px">
+        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+        <input type="text" name="q" value="{{ q }}" placeholder="Search by name…" class="form-control form-control-sm">
+      </div>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
+      {% if q %}<a href="{% url 'customers:list' %}" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Mobile</th>
+          <th>Post Code</th>
+          <th>Town</th>
+          <th class="text-end">Balance</th>
+          <th>Last Transaction</th>
+          <th width="60"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for c in customers %}
+      <tr>
+        <td class="text-muted">{{ forloop.counter }}</td>
+        <td><a href="{% url 'customers:detail' c.pk %}" class="fw-bold text-body">{{ c.name }}</a></td>
+        <td class="text-muted">{{ c.mobile|default:"—" }}</td>
+        <td class="text-muted">{{ c.postcode|default:"—" }}</td>
+        <td class="text-muted">{{ c.town|default:"—" }}</td>
+        <td class="text-end fw-bold {% if c.balance > 0 %}text-danger{% endif %}">£{{ c.balance }}</td>
+        <td class="text-muted">{{ c.last_transaction|date:"d/m/Y"|default:"—" }}</td>
+        <td><a href="{% url 'customers:edit' c.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-pencil"></i></a></td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="8" class="text-center text-muted py-5">
+          No customers found. <a href="{% url 'customers:create' %}">Add the first one.</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

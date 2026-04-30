@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}
+<style>
+.avail-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; }
+.avail-card .av-hdr { padding:.6rem 1rem; font-size:.82rem; font-weight:600; background:#f8f9fb; border-bottom:1px solid #e6e7e9; border-radius:8px 8px 0 0; }
+.av-item  { display:flex; align-items:center; gap:.7rem; padding:.55rem 1rem; border-bottom:1px solid #f0f0f0; font-size:.82rem; }
+.av-item:last-child { border-bottom:none; }
+.dot-free { width:10px;height:10px;border-radius:50%;background:#2fb344;flex-shrink:0; }
+.dot-busy { width:10px;height:10px;border-radius:50%;background:#d63939;flex-shrink:0; }
+.dot-leave{ width:10px;height:10px;border-radius:50%;background:#f59e0b;flex-shrink:0; }
+.stat-pill { font-size:.72rem; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+.pill-free  { background:#dcfce7;color:#166534; }
+.pill-busy  { background:#fee2e2;color:#991b1b; }
+.pill-leave { background:#fef9c3;color:#92400e; }
+.job-info   { font-size:.73rem; color:#6c757d; }
+.kpi-strip  { display:flex; gap:1.5rem; background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:.7rem 1.2rem; margin-bottom:1rem; font-size:.82rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-xl py-3">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0"><i class="ti ti-calendar-stats me-1 text-blue"></i>{{ title }}</h2>
+    <form method="get" class="d-flex align-items-center gap-2 ms-auto">
+      <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}"
+             class="form-control form-control-sm" style="width:150px" onchange="this.form.submit()">
+    </form>
+  </div>
+
+  <!-- KPI strip -->
+  <div class="kpi-strip">
+    <span>🚐 Vans Busy: <strong class="text-danger">{{ busy_count }}</strong></span>
+    <span>✅ Vans Free: <strong class="text-success">{{ free_count }}</strong></span>
+    <span>📋 Jobs Today: <strong>{{ day_jobs.count }}</strong></span>
+  </div>
+
+  <div class="row g-3">
+    <!-- Vehicles -->
+    <div class="col-md-6">
+      <div class="avail-card">
+        <div class="av-hdr"><i class="ti ti-truck me-1"></i>Vehicles</div>
+        {% for v in vehicle_status %}
+        <div class="av-item">
+          {% if v.is_busy %}<div class="dot-busy"></div>{% else %}<div class="dot-free"></div>{% endif %}
+          <div class="flex-grow-1">
+            <div><strong>{{ v.vehicle.name }}</strong> <span class="text-muted" style="font-size:.75rem">{{ v.vehicle.registration }}</span></div>
+            {% if v.job %}
+            <div class="job-info">{{ v.job.client.code }} · {{ v.job.display_driver }}{% if v.job.sideman %} + {{ v.job.display_sideman }}{% endif %}</div>
+            {% endif %}
+          </div>
+          {% if v.is_busy %}
+          <span class="stat-pill pill-busy">On Job</span>
+          {% else %}
+          <span class="stat-pill pill-free">Available</span>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="av-item text-muted">No active vehicles.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Drivers -->
+    <div class="col-md-6">
+      <div class="avail-card">
+        <div class="av-hdr"><i class="ti ti-id-badge me-1"></i>Drivers</div>
+        {% for d in driver_status %}
+        <div class="av-item">
+          {% if d.on_leave %}
+          <div class="dot-leave"></div>
+          {% elif d.is_busy %}
+          <div class="dot-busy"></div>
+          {% else %}
+          <div class="dot-free"></div>
+          {% endif %}
+          <div class="flex-grow-1">
+            <div><strong>{{ d.driver.full_name }}</strong></div>
+            {% if d.job %}
+            <div class="job-info">{{ d.role }} · {{ d.job.client.code }} · {{ d.job.vehicle.registration }}</div>
+            {% endif %}
+          </div>
+          {% if d.on_leave %}
+          <span class="stat-pill pill-leave">On Leave</span>
+          {% elif d.is_busy %}
+          <span class="stat-pill pill-busy">{{ d.role }}</span>
+          {% else %}
+          <span class="stat-pill pill-free">Available</span>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="av-item text-muted">No active drivers.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}Fines — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Fines</h2>
+      {% if totals.total %}<div class="text-muted mt-1">Total outstanding: <strong>£{{ totals.total|floatformat:2 }}</strong></div>{% endif %}
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:fine_add' %}" class="btn btn-outline-danger">
+        <i class="ti ti-receipt-tax me-1"></i>Record Fine
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+      <label class="text-muted small">Status:</label>
+      <select name="status" class="form-select form-select-sm w-auto">
+        <option value="">All</option>
+        <option value="unpaid" {% if status_filter == 'unpaid' %}selected{% endif %}>Unpaid</option>
+        <option value="paid" {% if status_filter == 'paid' %}selected{% endif %}>Paid</option>
+        <option value="appealing" {% if status_filter == 'appealing' %}selected{% endif %}>Appealing</option>
+        <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+      <label class="text-muted small">Type:</label>
+      <select name="type" class="form-select form-select-sm w-auto">
+        <option value="">All Types</option>
+        <option value="pcn" {% if type_filter == 'pcn' %}selected{% endif %}>PCN</option>
+        <option value="ulez" {% if type_filter == 'ulez' %}selected{% endif %}>ULEZ</option>
+        <option value="caz" {% if type_filter == 'caz' %}selected{% endif %}>CAZ</option>
+        <option value="cc" {% if type_filter == 'cc' %}selected{% endif %}>Congestion Charge</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if status_filter or type_filter %}<a href="{% url 'fleet:fine_list' %}" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Vehicle</th>
+          <th>Type</th>
+          <th>Reference</th>
+          <th>Date</th>
+          <th>Due</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Driver</th>
+          <th>Charged</th>
+          <th width="60"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for fine in fines %}
+      <tr>
+        <td>
+          <a href="{% url 'fleet:vehicle_detail' pk=fine.vehicle.pk %}">
+            <span class="reg-plate" style="font-size:.75rem;padding:1px 5px">{{ fine.vehicle.registration }}</span>
+          </a>
+        </td>
+        <td><span class="badge bg-secondary-lt">{{ fine.get_fine_type_display }}</span></td>
+        <td class="text-muted small">{{ fine.reference_number|default:"—" }}</td>
+        <td>{{ fine.incident_date|date:"d M Y" }}</td>
+        <td>
+          {{ fine.due_date|date:"d M Y"|default:"—" }}
+          {% with s=fine.due_alert_status %}
+          {% if s == 'overdue' %}<span class="badge bg-danger ms-1">❗</span>
+          {% elif s == 'red' %}<span class="badge bg-danger ms-1">🔴</span>
+          {% elif s == 'full_amber' %}<span class="badge bg-warning text-dark ms-1">🟠</span>
+          {% elif s == 'light_amber' %}<span class="badge bg-yellow text-dark ms-1">🟡</span>{% endif %}
+          {% endwith %}
+        </td>
+        <td class="fw-bold">£{{ fine.amount }}</td>
+        <td>
+          {% if fine.status == 'paid' %}<span class="badge bg-success-lt text-success">Paid</span>
+          {% elif fine.status == 'unpaid' %}<span class="badge bg-danger">Unpaid</span>
+          {% elif fine.status == 'appealing' %}<span class="badge bg-warning text-dark">Appealing</span>
+          {% elif fine.status == 'cancelled' %}<span class="badge bg-secondary">Cancelled</span>
+          {% else %}<span class="badge bg-secondary">{{ fine.get_status_display }}</span>{% endif %}
+        </td>
+        <td class="text-muted small">{{ fine.driver.full_name|default:"—" }}</td>
+        <td>
+          {% if fine.charge_to_driver %}
+          <span class="badge bg-orange-lt text-orange"><i class="ti ti-check me-1"></i>Yes</span>
+          {% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td><a href="{% url 'fleet:fine_edit' pk=fine.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-pencil"></i></a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10" class="text-center text-muted py-5">No fines recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

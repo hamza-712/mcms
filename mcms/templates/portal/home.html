@@ -1,0 +1,61 @@
+{% extends 'base_portal.html' %}
+{% block title %}Customer Portal — Meezan Logistics{% endblock %}
+
+{% block content %}
+<div class="portal-hero">
+    <div class="portal-logo" style="width:60px;height:60px;font-size:32px;margin:0 auto 12px;">M</div>
+    <h1>Welcome, {{ request.user.first_name|default:request.user.email }}</h1>
+    <p>Meezan Logistics Ltd &mdash; Your trusted parcel service from UK to Pakistan</p>
+</div>
+
+<div class="portal-actions">
+    <a href="{% url 'core:portal_book' %}" class="portal-action-card">
+        <div class="portal-action-icon">&#128230;</div>
+        <div class="portal-action-title">Book a Parcel</div>
+        <div class="portal-action-desc">Submit a new parcel booking request</div>
+    </a>
+    <a href="{% url 'core:portal_track' %}" class="portal-action-card">
+        <div class="portal-action-icon">&#128205;</div>
+        <div class="portal-action-title">Track My Order</div>
+        <div class="portal-action-desc">Enter your invoice number to track your parcel</div>
+    </a>
+    <a href="{% url 'core:portal_inquiry' %}" class="portal-action-card">
+        <div class="portal-action-icon">&#128172;</div>
+        <div class="portal-action-title">Inquiry / Complaint</div>
+        <div class="portal-action-desc">Get in touch with our team</div>
+    </a>
+</div>
+
+{% if my_bookings %}
+<div class="p-card" style="margin-top:24px;">
+    <div class="p-card-header">&#128196; My Recent Bookings</div>
+    <div class="p-card-body" style="padding:0;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead><tr style="background:#f4faff;">
+                <th style="padding:8px 14px;text-align:left;color:#1B4F72;">Ref #</th>
+                <th style="padding:8px 14px;text-align:left;color:#1B4F72;">Date</th>
+                <th style="padding:8px 14px;text-align:left;color:#1B4F72;">Receiver</th>
+                <th style="padding:8px 14px;text-align:left;color:#1B4F72;">Items</th>
+                <th style="padding:8px 14px;text-align:left;color:#1B4F72;">Status</th>
+            </tr></thead>
+            <tbody>
+            {% for b in my_bookings %}
+            <tr style="border-bottom:1px solid #e8f0f7;">
+                <td style="padding:8px 14px;font-weight:bold;color:#2E75B6;">#{{ b.id }}</td>
+                <td style="padding:8px 14px;">{{ b.created_at|date:"d/m/Y" }}</td>
+                <td style="padding:8px 14px;">{{ b.receiver_name }}</td>
+                <td style="padding:8px 14px;font-size:12px;">{{ b.item_types|truncatechars:40 }}</td>
+                <td style="padding:8px 14px;">
+                    <span style="padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;
+                        background:{% if b.status == 'PENDING' %}#fff3cd;color:#856404{% elif b.status == 'PROCESSING' %}#d6eaf8;color:#1a5276{% elif b.status == 'CONVERTED' %}#d5f5e3;color:#27ae60{% else %}#fde8e8;color:#e74c3c{% endif %}">
+                        {{ b.get_status_display }}
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

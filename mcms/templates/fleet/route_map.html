@@ -1,0 +1,264 @@
+{% extends 'base.html' %}
+{% block title %}Live Route Map — Fleet{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title"><i class="ti ti-map-2 me-2 text-blue"></i>Live Route Map</h2>
+      <div class="text-muted small">Active &amp; planned vehicle routes across the UK</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <div class="btn-list">
+        <a href="{% url 'fleet:route_plan' %}" class="btn btn-primary">
+          <i class="ti ti-route me-1"></i>Plan New Route
+        </a>
+        <a href="{% url 'fleet:route_create' %}" class="btn btn-outline-secondary">
+          <i class="ti ti-plus me-1"></i>Add Route
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+
+  <!-- Active Routes Panel -->
+  <div class="col-lg-4 col-xl-3">
+
+    <!-- Stats -->
+    <div class="row g-2 mb-3">
+      <div class="col-6">
+        <div class="card text-center py-2">
+          <div class="fs-1 fw-bold text-blue">{{ active_routes|length }}</div>
+          <div class="text-muted small">En Route</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="card text-center py-2">
+          <div class="fs-1 fw-bold text-orange">{{ planning_routes|length }}</div>
+          <div class="text-muted small">Planning</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Route Cards -->
+    {% if active_routes %}
+    <div class="mb-2 text-uppercase text-muted fw-bold" style="font-size:.7rem;letter-spacing:.08em;">En Route ({{ active_routes|length }})</div>
+    {% for route in active_routes %}
+    <div class="card mb-2 {% if route.is_ulez_risk %}border-danger{% endif %}" id="route-card-{{ route.pk }}">
+      <div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <div class="fw-bold text-truncate" style="max-width:160px">{{ route.vehicle }}</div>
+            <div class="text-muted small">{{ route.vehicle.registration }}</div>
+          </div>
+          <span class="badge bg-green-lt">En Route</span>
+        </div>
+
+        {% if route.is_ulez_risk %}
+        <div class="alert alert-danger py-1 px-2 mb-2" style="font-size:.78rem">
+          <i class="ti ti-alert-triangle me-1"></i><strong>ULEZ/CAZ Risk</strong> — {{ route.vehicle.get_euro_standard_display }} {{ route.vehicle.get_fuel_type_display }}
+        </div>
+        {% endif %}
+
+        <div class="small text-muted">
+          <div class="d-flex gap-2 mb-1">
+            <i class="ti ti-map-pin text-blue mt-0" style="font-size:1rem;min-width:16px"></i>
+            <span class="text-truncate">{{ route.departure_location }}</span>
+          </div>
+          {% if route.driver %}
+          <div class="d-flex gap-2 mb-1">
+            <i class="ti ti-user text-green mt-0" style="font-size:1rem;min-width:16px"></i>
+            <span>{{ route.driver }}</span>
+          </div>
+          {% endif %}
+          {% if route.departure_time %}
+          <div class="d-flex gap-2 mb-1">
+            <i class="ti ti-clock text-orange mt-0" style="font-size:1rem;min-width:16px"></i>
+            <span>Departed {{ route.departure_time|date:"d M H:i" }}</span>
+          </div>
+          {% endif %}
+          {% if route.estimated_return_time %}
+          <div class="d-flex gap-2 mb-1">
+            <i class="ti ti-clock-check text-teal mt-0" style="font-size:1rem;min-width:16px"></i>
+            <span>ETA {{ route.estimated_return_time|date:"d M H:i" }}</span>
+          </div>
+          {% endif %}
+          {% if route.planned_miles %}
+          <div class="d-flex gap-2 mb-1">
+            <i class="ti ti-road mt-0" style="font-size:1rem;min-width:16px"></i>
+            <span>{{ route.planned_miles }} mi planned</span>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex gap-1 mt-2">
+          <form method="post" action="{% url 'fleet:route_update_status' route.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="status" value="completed">
+            <button class="btn btn-sm btn-outline-success" onclick="return confirm('Mark as completed?')">
+              <i class="ti ti-check me-1"></i>Done
+            </button>
+          </form>
+          <button class="btn btn-sm btn-ghost-blue locate-btn" data-pk="{{ route.pk }}"
+                  data-lat="{{ route.departure_lat }}" data-lng="{{ route.departure_lng }}">
+            <i class="ti ti-crosshair"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <!-- Planning Routes -->
+    {% if planning_routes %}
+    <div class="mb-2 mt-3 text-uppercase text-muted fw-bold" style="font-size:.7rem;letter-spacing:.08em;">Planned ({{ planning_routes|length }})</div>
+    {% for route in planning_routes %}
+    <div class="card mb-2">
+      <div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <div class="fw-bold text-truncate" style="max-width:160px">{{ route.vehicle }}</div>
+            <div class="text-muted small">{{ route.vehicle.registration }}</div>
+          </div>
+          <span class="badge bg-azure-lt">Planning</span>
+        </div>
+        <div class="text-muted small mb-2 text-truncate">{{ route.departure_location }}</div>
+        {% if route.departure_time %}
+        <div class="text-muted small">Departs {{ route.departure_time|date:"d M H:i" }}</div>
+        {% endif %}
+        <div class="d-flex gap-1 mt-2">
+          <form method="post" action="{% url 'fleet:route_update_status' route.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="status" value="active">
+            <button class="btn btn-sm btn-outline-primary">
+              <i class="ti ti-play me-1"></i>Start
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if not active_routes and not planning_routes %}
+    <div class="card">
+      <div class="card-body text-center text-muted py-4">
+        <i class="ti ti-map-off fs-1 mb-2 d-block opacity-50"></i>
+        No active or planned routes.<br>
+        <a href="{% url 'fleet:route_create' %}" class="btn btn-sm btn-primary mt-2">Add Route</a>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- Map -->
+  <div class="col-lg-8 col-xl-9">
+    <div class="card" style="height: calc(100vh - 180px); min-height: 500px;">
+      <div class="card-body p-0">
+        <div id="uk-map" style="height:100%; border-radius: inherit;"></div>
+      </div>
+    </div>
+    <!-- CAZ Zone Legend -->
+    <div class="card mt-2">
+      <div class="card-body py-2 px-3">
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+          <small class="fw-bold text-muted">Emission Zones:</small>
+          <span class="d-flex align-items-center gap-1"><span style="width:12px;height:12px;border-radius:50%;background:#dc3545;opacity:.6;display:inline-block"></span> <small>London ULEZ</small></span>
+          <span class="d-flex align-items-center gap-1"><span style="width:12px;height:12px;border-radius:50%;background:#fd7e14;opacity:.6;display:inline-block"></span> <small>London CCZ</small></span>
+          <span class="d-flex align-items-center gap-1"><span style="width:12px;height:12px;border-radius:50%;background:#ffc107;opacity:.6;display:inline-block"></span> <small>Birmingham CAZ</small></span>
+          <span class="d-flex align-items-center gap-1"><span style="width:12px;height:12px;border-radius:50%;background:#6f42c1;opacity:.6;display:inline-block"></span> <small>Bath CAZ</small></span>
+          <span class="d-flex align-items-center gap-1"><span style="width:12px;height:12px;border-radius:50%;background:#0dcaf0;opacity:.6;display:inline-block"></span> <small>Bradford CAZ</small></span>
+          <span class="d-flex align-items-center gap-1"><span style="width:12px;height:12px;border-radius:50%;background:#20c997;opacity:.6;display:inline-block"></span> <small>Portsmouth CAZ</small></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet CSS/JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ── UK Emission / CAZ Zones ──────────────────────────────────────────────
+var CAZ_ZONES = [
+  { name: 'London ULEZ (Extended)',  lat: 51.5074, lng: -0.1278, radius: 29000, color: '#dc3545' },
+  { name: 'London CCZ (Congestion)', lat: 51.5074, lng: -0.1278, radius:  5500, color: '#fd7e14' },
+  { name: 'Birmingham CAZ',          lat: 52.4862, lng: -1.8904, radius:  4500, color: '#ffc107' },
+  { name: 'Bath CAZ',                lat: 51.3813, lng: -2.3598, radius:  2000, color: '#6f42c1' },
+  { name: 'Bradford CAZ',            lat: 53.7950, lng: -1.7594, radius:  2500, color: '#0dcaf0' },
+  { name: 'Portsmouth CAZ',          lat: 50.8198, lng: -1.0880, radius:  3000, color: '#20c997' },
+];
+
+// ── Route data from Django ───────────────────────────────────────────────
+var ROUTES_JSON = {{ routes_json|safe }};
+
+// ── Init Map ─────────────────────────────────────────────────────────────
+var map = L.map('uk-map').setView([52.5, -1.5], 6);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19
+}).addTo(map);
+
+// Draw CAZ zones
+CAZ_ZONES.forEach(function(zone) {
+  L.circle([zone.lat, zone.lng], {
+    radius: zone.radius,
+    color: zone.color,
+    fillColor: zone.color,
+    fillOpacity: 0.12,
+    weight: 2,
+    opacity: 0.7
+  }).addTo(map).bindTooltip(zone.name, { sticky: true });
+});
+
+// ── Vehicle markers ──────────────────────────────────────────────────────
+var markers = {};
+
+function makeIcon(color) {
+  return L.divIcon({
+    className: '',
+    html: '<div style="width:32px;height:32px;border-radius:50%;background:' + color + ';border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+          '</div>',
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -18],
+  });
+}
+
+ROUTES_JSON.forEach(function(r) {
+  if (!r.lat || !r.lng) return;
+  var color = r.status === 'active' ? '#2fb344' : '#6c757d';
+  var marker = L.marker([r.lat, r.lng], { icon: makeIcon(color) }).addTo(map);
+  var ulez = r.is_ulez_risk ? '<div class="mt-1" style="color:#dc3545;font-weight:600;font-size:.8rem">⚠ ULEZ/CAZ Risk</div>' : '';
+  var popup = '<div style="font-family:sans-serif;min-width:180px">' +
+    '<div style="font-weight:700;font-size:.95rem;margin-bottom:4px">' + r.vehicle + '</div>' +
+    '<div style="color:#6c757d;font-size:.8rem">' + r.registration + '</div>' +
+    (r.driver ? '<div style="font-size:.85rem;margin-top:4px">Driver: <strong>' + r.driver + '</strong></div>' : '') +
+    (r.departure_location ? '<div style="font-size:.82rem;margin-top:2px;color:#6c757d">From: ' + r.departure_location + '</div>' : '') +
+    (r.departure_time ? '<div style="font-size:.82rem;color:#6c757d">Dep: ' + r.departure_time + '</div>' : '') +
+    (r.planned_miles ? '<div style="font-size:.82rem">Miles: ' + r.planned_miles + '</div>' : '') +
+    ulez +
+    '</div>';
+  marker.bindPopup(popup);
+  markers[r.pk] = marker;
+});
+
+// ── "Locate" button handler ──────────────────────────────────────────────
+document.querySelectorAll('.locate-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var lat = parseFloat(this.dataset.lat);
+    var lng = parseFloat(this.dataset.lng);
+    if (isNaN(lat) || isNaN(lng)) { alert('No GPS coordinates for this route.'); return; }
+    map.setView([lat, lng], 13);
+    var pk = this.dataset.pk;
+    if (markers[pk]) markers[pk].openPopup();
+  });
+});
+</script>
+{% endblock %}

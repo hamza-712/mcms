@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+  .mm-page    { display:flex; flex-direction:column; height:calc(100vh - 56px); overflow:hidden; }
+  .mm-toolbar {
+    flex-shrink:0; display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;
+    padding:.4rem .9rem; background:#fff; border-bottom:1px solid #e6e7e9;
+    box-shadow:0 1px 4px rgba(0,0,0,.06); z-index:10;
+  }
+  .mm-canvas  { flex:1; position:relative; overflow:hidden; background:#f6f8fb; }
+  #mm-svg     { width:100%; height:100%; display:block; }
+
+  .mm-ttitle  { font-weight:700; font-size:.92rem; color:#1a1a2e; }
+  .mm-tsub    { font-size:.72rem; color:#6c757d; }
+  .mm-sep     { width:1px; height:22px; background:#dee2e6; flex-shrink:0; }
+
+  .mm-search-box { position:relative; }
+  .mm-search-box .ti { position:absolute; left:.55rem; top:50%; transform:translateY(-50%); color:#adb5bd; pointer-events:none; }
+  #mm-search  { padding:.27rem .7rem .27rem 1.9rem; border:1px solid #dee2e6; border-radius:6px;
+                font-size:.8rem; width:185px; background:#f8f9fa; }
+  #mm-search:focus { outline:none; border-color:#206bc4; background:#fff; box-shadow:0 0 0 2px rgba(32,107,196,.12); }
+  #mm-match   { font-size:.73rem; color:#6c757d; min-width:60px; }
+
+  .mm-btn {
+    display:inline-flex; align-items:center; gap:3px; padding:.24rem .54rem; border-radius:5px;
+    font-size:.78rem; font-weight:500; border:1px solid #dee2e6; background:#fff; color:#343a40;
+    cursor:pointer; white-space:nowrap; transition:background .12s,border-color .12s; line-height:1.4;
+  }
+  .mm-btn:hover  { background:#f1f3f5; border-color:#adb5bd; }
+  .mm-btn.accent { background:#206bc4; color:#fff; border-color:#206bc4; }
+  .mm-btn.accent:hover { background:#1a56a0; }
+  .mm-legend { display:flex; gap:.5rem; align-items:center; font-size:.71rem; color:#666; flex-wrap:wrap; }
+
+  #mm-loading {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:.7rem;
+    background:#f6f8fb; z-index:20; color:#6c757d; font-size:.84rem;
+  }
+  .mm-spin { width:36px; height:36px; border:3px solid #dee2e6; border-top-color:#206bc4;
+             border-radius:50%; animation:mmspin .65s linear infinite; }
+  @keyframes mmspin { to { transform:rotate(360deg); } }
+
+  /* search highlights */
+  #mm-svg .mm-hl > circle { fill:#fef9c3!important; stroke:#f59e0b!important; stroke-width:2.5px!important; }
+  #mm-svg .mm-hl foreignObject div { color:#78350f!important; font-weight:700!important; }
+  #mm-svg .mm-hl text { fill:#78350f!important; font-weight:700!important; }
+
+  @media(max-width:600px){ #mm-search{width:110px;} .mm-tsub,.mm-legend{display:none;} }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mm-page">
+
+  <!-- ── Toolbar ── -->
+  <div class="mm-toolbar">
+    <a href="{{ back_url }}" class="mm-btn accent">
+      <i class="ti ti-arrow-left"></i> {{ back_label }}
+    </a>
+    <div class="mm-sep"></div>
+    <div>
+      <div class="mm-ttitle"><i class="ti ti-sitemap me-1 text-blue"></i>{{ title }}</div>
+      {% if subtitle %}<div class="mm-tsub">{{ subtitle }}</div>{% endif %}
+    </div>
+    <div class="mm-sep"></div>
+    <div class="mm-search-box">
+      <i class="ti ti-search"></i>
+      <input id="mm-search" type="search" placeholder="Search…" autocomplete="off">
+    </div>
+    <span id="mm-match"></span>
+    <div class="mm-sep"></div>
+    <button class="mm-btn" id="btn-fit"><i class="ti ti-maximize"></i> Fit</button>
+    <button class="mm-btn" id="btn-expand" title="Expand all"><i class="ti ti-arrows-maximize"></i></button>
+    <button class="mm-btn" id="btn-collapse" title="Collapse"><i class="ti ti-arrows-minimize"></i></button>
+
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <div class="mm-legend">
+        <span>🟢 OK</span><span>🟡 &lt;90d</span><span>🟠 &lt;30d</span><span>🔴 Expired</span>
+      </div>
+      {% if last_built %}
+      <span class="mm-tsub text-nowrap"><i class="ti ti-clock-hour-4"></i> {{ last_built|date:"d M H:i" }}</span>
+      {% endif %}
+      {% if rebuild_url %}
+      <form method="post" action="{{ rebuild_url }}" style="margin:0">
+        {% csrf_token %}
+        <input type="hidden" name="target" value="{{ rebuild_data }}">
+        <button type="submit" class="mm-btn" title="Rebuild from latest data">
+          <i class="ti ti-refresh"></i> Rebuild
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Map canvas ── -->
+  <div class="mm-canvas">
+    <div id="mm-loading">
+      <div class="mm-spin"></div>
+      Building mind map…
+    </div>
+    <svg id="mm-svg"></svg>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# ES-module imports via jsDelivr /+esm — markmap 0.18.x #}
+<script type="module">
+import { Transformer }  from 'https://cdn.jsdelivr.net/npm/markmap-lib@0.18.12/+esm';
+import { Markmap }      from 'https://cdn.jsdelivr.net/npm/markmap-view@0.18.12/+esm';
+
+/* ── Data from Django (pre-built markdown from DB cache) ── */
+const FULL_MD = {{ markdown_json|safe }};
+let mm = null;
+
+/* ── Render markdown into the SVG ─────────────────────────────────────── */
+async function render(md) {
+  const transformer = new Transformer();
+  const { root } = transformer.transform(md);
+
+  const svg = document.getElementById('mm-svg');
+  if (!mm) {
+    mm = new Markmap(svg, {
+      colorFreezeLevel: 2,
+      initialExpandLevel: 2,
+      maxWidth: 340,
+      duration: 350,
+      zoom: true,
+      pan: true,
+    });
+    document.getElementById('mm-loading').style.display = 'none';
+  }
+  await mm.setData(root);
+  mm.fit();
+}
+
+/* ── Section-level markdown filter ────────────────────────────────────── */
+function filterMd(q) {
+  if (!q) return FULL_MD;
+  const ql = q.toLowerCase();
+  const lines = FULL_MD.split('\n');
+  const preamble = [];
+  let i = 0;
+
+  if (lines[0] && lines[0].trim() === '---') {
+    preamble.push(lines[i++]);
+    while (i < lines.length) {
+      preamble.push(lines[i]);
+      if (lines[i].trim() === '---' && i > 0) { i++; break; }
+      i++;
+    }
+  }
+  while (i < lines.length && !lines[i].startsWith('## ')) preamble.push(lines[i++]);
+
+  const sections = [];
+  let cur = null;
+  for (; i < lines.length; i++) {
+    if (lines[i].startsWith('## ')) { if (cur) sections.push(cur); cur = [lines[i]]; }
+    else if (cur) cur.push(lines[i]);
+  }
+  if (cur) sections.push(cur);
+
+  const hit = sections.filter(s => s.join('\n').toLowerCase().includes(ql));
+  if (!hit.length) return preamble.join('\n') + '\n## 🔍 No matches for "' + q + '"';
+  return preamble.join('\n') + '\n' + hit.map(s => s.join('\n')).join('\n');
+}
+
+/* ── Highlight matching SVG nodes ──────────────────────────────────────── */
+function highlight(q) {
+  let count = 0;
+  document.querySelectorAll('#mm-svg g.markmap-node').forEach(g => {
+    g.classList.remove('mm-hl');
+    if (q && g.textContent.toLowerCase().includes(q.toLowerCase())) {
+      g.classList.add('mm-hl');
+      count++;
+    }
+  });
+  document.getElementById('mm-match').textContent =
+    q ? `${count} match${count !== 1 ? 'es' : ''}` : '';
+}
+
+/* ── Search ────────────────────────────────────────────────────────────── */
+let stimer = null;
+document.getElementById('mm-search').addEventListener('input', function () {
+  const q = this.value.trim();
+  clearTimeout(stimer);
+  stimer = setTimeout(() => {
+    render(filterMd(q));
+    if (q.length >= 2) setTimeout(() => highlight(q), 450);
+    else document.getElementById('mm-match').textContent = '';
+  }, 320);
+});
+
+/* ── Toolbar buttons ───────────────────────────────────────────────────── */
+document.getElementById('btn-fit').addEventListener('click', () => mm && mm.fit());
+
+document.getElementById('btn-expand').addEventListener('click', async () => {
+  if (!mm) return;
+  mm.setOptions({ initialExpandLevel: -1 });
+  await mm.setData(mm.state.data);
+  mm.fit();
+});
+
+document.getElementById('btn-collapse').addEventListener('click', async () => {
+  if (!mm) return;
+  mm.setOptions({ initialExpandLevel: 1 });
+  await mm.setData(mm.state.data);
+  mm.fit();
+});
+
+/* ── Boot ──────────────────────────────────────────────────────────────── */
+render(FULL_MD);
+</script>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}{{ contact.name }} — Contacts{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1"><a href="{% url 'contacts:list' %}">Contacts</a> / {{ contact.name }}</div>
+      <h2 class="page-title">
+        {{ contact.name }}
+        {% if contact.is_favourite %}<i class="ti ti-star-filled text-yellow ms-2" style="font-size:1.2rem"></i>{% endif %}
+      </h2>
+      <div class="text-muted mt-1">
+        {% if contact.position %}{{ contact.position }}{% endif %}
+        {% if contact.company %} · <strong>{{ contact.company }}</strong>{% endif %}
+        <span class="badge bg-secondary-lt ms-2">{{ contact.get_category_display }}</span>
+      </div>
+    </div>
+    <div class="col-auto ms-auto">
+      <div class="btn-list">
+        <a href="{% url 'contacts:favourite' pk=contact.pk %}" class="btn btn-outline-secondary">
+          <i class="ti ti-star{% if contact.is_favourite %}-filled text-yellow{% endif %} me-1"></i>
+          {% if contact.is_favourite %}Unfavourite{% else %}Favourite{% endif %}
+        </a>
+        <a href="{% url 'contacts:edit' pk=contact.pk %}" class="btn btn-outline-secondary">
+          <i class="ti ti-pencil me-1"></i>Edit
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-user me-2 text-blue"></i>Contact Details</h3></div>
+      <div class="card-body">
+        <div class="d-flex flex-column gap-3">
+          {% if contact.phone %}
+          <div class="d-flex align-items-center gap-3">
+            <span class="avatar avatar-sm bg-green-lt text-green"><i class="ti ti-phone"></i></span>
+            <div>
+              <div class="text-muted small">Phone</div>
+              <a href="tel:{{ contact.phone }}" class="fw-bold text-body">{{ contact.phone }}</a>
+              {% if contact.phone_alt %}<div class="text-muted small">Alt: {{ contact.phone_alt }}</div>{% endif %}
+            </div>
+          </div>
+          {% endif %}
+          {% if contact.email %}
+          <div class="d-flex align-items-center gap-3">
+            <span class="avatar avatar-sm bg-blue-lt text-blue"><i class="ti ti-mail"></i></span>
+            <div>
+              <div class="text-muted small">Email</div>
+              <a href="mailto:{{ contact.email }}" class="fw-bold text-body">{{ contact.email }}</a>
+            </div>
+          </div>
+          {% endif %}
+          {% if contact.website %}
+          <div class="d-flex align-items-center gap-3">
+            <span class="avatar avatar-sm bg-teal-lt text-teal"><i class="ti ti-world"></i></span>
+            <div>
+              <div class="text-muted small">Website</div>
+              <a href="{{ contact.website }}" target="_blank" class="fw-bold text-body">{{ contact.website }}</a>
+            </div>
+          </div>
+          {% endif %}
+          {% if contact.location %}
+          <div class="d-flex align-items-center gap-3">
+            <span class="avatar avatar-sm bg-orange-lt text-orange"><i class="ti ti-map-pin"></i></span>
+            <div>
+              <div class="text-muted small">Location</div>
+              <div class="fw-bold">{{ contact.location }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if contact.address %}
+          <div class="d-flex align-items-start gap-3">
+            <span class="avatar avatar-sm bg-secondary-lt text-secondary"><i class="ti ti-home"></i></span>
+            <div>
+              <div class="text-muted small">Address</div>
+              <div style="white-space:pre-line">{{ contact.address }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-info-circle me-2 text-teal"></i>About</h3></div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Category</div>
+            <div class="fw-medium">{{ contact.get_category_display }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Company</div>
+            <div class="fw-medium">{{ contact.company|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Position / Role</div>
+            <div class="fw-medium">{{ contact.position|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Added</div>
+            <div class="text-muted">{{ contact.created_at|date:"d M Y"|default:"—" }}</div>
+          </div>
+          {% if contact.notes %}
+          <div class="col-12">
+            <div class="text-muted small mb-1">Notes</div>
+            <div class="text-body" style="white-space:pre-line">{{ contact.notes }}</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card-footer">
+        <form method="post" action="{% url 'contacts:delete' pk=contact.pk %}" onsubmit="return confirm('Delete {{ contact.name }}? This cannot be undone.')">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost-danger btn-sm"><i class="ti ti-trash me-1"></i>Delete Contact</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

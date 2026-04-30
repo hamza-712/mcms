@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} — Fleet{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1"><a href="{% url 'fleet:route_map' %}">Live Map</a> / {{ title }}</div>
+      <h2 class="page-title"><i class="ti ti-route me-2 text-blue"></i>{{ title }}</h2>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:route_map' %}" class="btn btn-outline-secondary"><i class="ti ti-arrow-left me-1"></i>Back to Map</a>
+    </div>
+  </div>
+</div>
+
+<form method="post">
+{% csrf_token %}
+
+<div class="row row-cards mb-4">
+
+  <!-- Vehicle & Driver -->
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-truck me-2 text-blue"></i>Vehicle &amp; Driver</h3></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label required">Vehicle</label>
+          <select name="vehicle" class="form-select" required>
+            <option value="">— Select vehicle —</option>
+            {% for v in vehicles %}
+            <option value="{{ v.pk }}">{{ v }} — {{ v.registration }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Driver</label>
+          <select name="driver" class="form-select">
+            <option value="">— Unassigned —</option>
+            {% for d in drivers %}
+            <option value="{{ d.pk }}">{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-0">
+          <label class="form-label">Status</label>
+          <select name="status" class="form-select">
+            <option value="planning">Planning</option>
+            <option value="active">Active (En Route)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Times -->
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-clock me-2 text-orange"></i>Schedule</h3></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label">Departure Time</label>
+          <input type="datetime-local" name="departure_time" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Estimated Return</label>
+          <input type="datetime-local" name="estimated_return_time" class="form-control">
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Locations -->
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="ti ti-map-pin me-2 text-teal"></i>Locations</h3></div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label required">Departure Location</label>
+        <input type="text" name="departure_location" class="form-control" placeholder="e.g. Manchester Depot, M1 1AD" required>
+        <div class="row g-2 mt-1">
+          <div class="col"><input type="text" name="departure_lat" class="form-control form-control-sm" placeholder="Lat (optional)"></div>
+          <div class="col"><input type="text" name="departure_lng" class="form-control form-control-sm" placeholder="Lng (optional)"></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Return Location <small class="text-muted">(leave blank = same as departure)</small></label>
+        <input type="text" name="return_location" class="form-control" placeholder="e.g. Manchester Depot, M1 1AD">
+        <div class="row g-2 mt-1">
+          <div class="col"><input type="text" name="return_lat" class="form-control form-control-sm" placeholder="Lat (optional)"></div>
+          <div class="col"><input type="text" name="return_lng" class="form-control form-control-sm" placeholder="Lng (optional)"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stops -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h3 class="card-title"><i class="ti ti-map-pins me-2 text-blue"></i>Route Stops</h3>
+    <button type="button" id="add-stop" class="btn btn-sm btn-outline-secondary"><i class="ti ti-plus me-1"></i>Add Stop</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter mb-0" id="stops-table">
+      <thead class="table-light">
+        <tr>
+          <th>Type</th>
+          <th>Address</th>
+          <th>Goods Description</th>
+          <th style="width:40px"></th>
+        </tr>
+      </thead>
+      <tbody id="stops-body">
+        <!-- rows added dynamically -->
+      </tbody>
+    </table>
+  </div>
+  <div id="no-stops" class="text-muted small text-center py-3">No stops added. Use the planner for route calculation, or add stops manually.</div>
+</div>
+
+<!-- Miles & Cost -->
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="ti ti-road me-2 text-yellow"></i>Miles &amp; Cost</h3></div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label">Planned Miles</label>
+        <input type="number" name="planned_miles" class="form-control" step="0.1" min="0" placeholder="0.0">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Dead Miles</label>
+        <input type="number" name="dead_miles" class="form-control" step="0.1" min="0" value="0">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Cost per Mile (£)</label>
+        <input type="number" name="cost_per_mile" class="form-control" step="0.001" min="0" value="0">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Dead Mile Rate (%)</label>
+        <input type="number" name="dead_mile_rate" class="form-control" step="1" min="0" max="100" value="70">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notes -->
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title">Notes</h3></div>
+  <div class="card-body">
+    <textarea name="notes" class="form-control" rows="3" placeholder="Optional route notes"></textarea>
+  </div>
+</div>
+
+<div class="d-flex gap-2 mb-4">
+  <button type="submit" class="btn btn-primary btn-lg"><i class="ti ti-device-floppy me-1"></i>Save Route</button>
+  <a href="{% url 'fleet:route_plan' %}" class="btn btn-outline-secondary btn-lg"><i class="ti ti-route me-1"></i>Use Planner Instead</a>
+  <a href="{% url 'fleet:route_map' %}" class="btn btn-ghost-secondary">Cancel</a>
+</div>
+
+</form>
+
+<script>
+var stopIdx = 0;
+var stopTypes = [
+  { value: 'pickup', label: 'Pickup' },
+  { value: 'dropoff', label: 'Drop-off' },
+  { value: 'waypoint', label: 'Waypoint' },
+];
+
+function makeStopRow() {
+  var i = stopIdx++;
+  var tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><select name="stop_type[]" class="form-select form-select-sm">' +
+    stopTypes.map(function(t){ return '<option value="' + t.value + '">' + t.label + '</option>'; }).join('') +
+    '</select></td>' +
+    '<td><input type="text" name="stop_address[]" class="form-control form-control-sm" placeholder="Address" required></td>' +
+    '<td><input type="text" name="stop_goods[]" class="form-control form-control-sm" placeholder="Goods (optional)"></td>' +
+    '<td><button type="button" class="btn btn-sm btn-ghost-danger remove-stop"><i class="ti ti-trash"></i></button></td>';
+  tr.querySelector('.remove-stop').addEventListener('click', function() {
+    tr.remove();
+    if (!document.querySelectorAll('#stops-body tr').length) document.getElementById('no-stops').style.display = 'block';
+  });
+  return tr;
+}
+
+document.getElementById('add-stop').addEventListener('click', function() {
+  document.getElementById('no-stops').style.display = 'none';
+  document.getElementById('stops-body').appendChild(makeStopRow());
+});
+</script>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Daily Vehicle Check — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1">
+        {% if vehicle %}<a href="{% url 'fleet:vehicle_detail' pk=vehicle.pk %}">{{ vehicle.name }}</a> /{% endif %}
+        Daily Check
+      </div>
+      <h2 class="page-title">
+        <i class="ti ti-clipboard-check me-2 text-primary"></i>Daily Vehicle Check
+      </h2>
+      {% if vehicle %}<div class="text-muted mt-1">Vehicle: <span class="reg-plate" style="font-size:.8rem;padding:1px 6px">{{ vehicle.registration }}</span> {{ vehicle.name }}</div>{% endif %}
+    </div>
+    <div class="col-auto ms-auto">
+      {% if vehicle %}
+      <a href="{% url 'fleet:vehicle_detail' pk=vehicle.pk %}" class="btn btn-outline-secondary">Back to Vehicle</a>
+      {% else %}
+      <a href="{% url 'fleet:vehicle_list' %}" class="btn btn-outline-secondary">Back to Vehicles</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data">
+{% csrf_token %}
+
+<!-- Check Details -->
+<div class="card mb-4">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-info-circle me-2 text-blue"></i>Check Details</h3>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      {% for field in form %}
+      <div class="col-md-6">
+        <label class="form-label {% if field.field.required %}required{% endif %}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors.0 }}</div>{% endif %}
+        {% if field.help_text %}<small class="form-hint">{{ field.help_text }}</small>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Checklist -->
+<div class="card mb-4">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-checklist me-2 text-green"></i>Vehicle Checklist</h3>
+    <div class="card-options">
+      <span class="text-muted small">Mark each item as Pass, Fail, or N/A</span>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="checklist-grid">
+      {% for item in checklist %}
+      {% with key=item|slice:":20"|cut:" " %}
+      <div class="checklist-item" id="ci-{{ key }}">
+        <div class="checklist-item-name">{{ item }}</div>
+        <div class="d-flex gap-3 mt-2">
+          <label class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="item_{{ key }}" value="pass" checked>
+            <span class="form-check-label text-success fw-medium">Pass</span>
+          </label>
+          <label class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="item_{{ key }}" value="fail">
+            <span class="form-check-label text-danger fw-medium">Fail</span>
+          </label>
+          <label class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="item_{{ key }}" value="na">
+            <span class="form-check-label text-muted">N/A</span>
+          </label>
+        </div>
+        <input type="text" name="item_{{ key }}_note" placeholder="Note (optional)" class="check-note-input mt-2">
+      </div>
+      {% endwith %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Photos -->
+<div class="card mb-4">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-camera me-2 text-teal"></i>Photos</h3>
+  </div>
+  <div class="card-body">
+    <p class="text-muted small mb-3">Upload photos of any damage, issues, or walk-around shots. You can select multiple files at once.</p>
+    <input type="file" name="photos" multiple accept="image/*" class="form-control">
+  </div>
+</div>
+
+<!-- Submit -->
+<div class="d-flex justify-content-end gap-2 mb-4">
+  {% if vehicle %}
+  <a href="{% url 'fleet:vehicle_detail' pk=vehicle.pk %}" class="btn btn-outline-secondary">Cancel</a>
+  {% endif %}
+  <button type="submit" class="btn btn-primary btn-lg">
+    <i class="ti ti-clipboard-check me-2"></i>Submit Check
+  </button>
+</div>
+
+</form>
+
+<script>
+// Highlight checklist item red when "Fail" is selected
+document.querySelectorAll('.checklist-item input[type=radio][value=fail]').forEach(function(radio) {
+  radio.addEventListener('change', function() {
+    var item = this.closest('.checklist-item');
+    item.style.borderColor = '#d63939';
+    item.style.background = '#fff5f5';
+  });
+});
+document.querySelectorAll('.checklist-item input[type=radio][value=pass], .checklist-item input[type=radio][value=na]').forEach(function(radio) {
+  radio.addEventListener('change', function() {
+    var item = this.closest('.checklist-item');
+    item.style.borderColor = '';
+    item.style.background = '';
+  });
+});
+</script>
+
+{% endblock %}

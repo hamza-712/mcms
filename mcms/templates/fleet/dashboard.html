@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+{% block title %}Fleet Dashboard{% endblock %}
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Fleet Dashboard</h2>
+      <div class="text-muted mt-1">Demo Logistics — Vehicle & Driver Management</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <div class="btn-list">
+        <a href="{% url 'fleet:daily_check_create' %}" class="btn btn-primary">
+          <i class="ti ti-clipboard-check me-1"></i>Daily Check
+        </a>
+        <a href="{% url 'fleet:fine_add' %}" class="btn btn-outline-danger">
+          <i class="ti ti-receipt-tax me-1"></i>Record Fine
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row row-deck row-cards mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto">
+            <span class="bg-blue text-white avatar"><i class="ti ti-truck"></i></span>
+          </div>
+          <div class="col">
+            <div class="font-weight-medium">Active Vehicles</div>
+            <div class="text-muted">{{ vehicle_count }} in fleet</div>
+          </div>
+          <div class="col-auto">
+            <div class="h1 mb-0">{{ vehicle_count }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto">
+            <span class="bg-green text-white avatar"><i class="ti ti-id-badge"></i></span>
+          </div>
+          <div class="col">
+            <div class="font-weight-medium">Active Drivers</div>
+            <div class="text-muted">On payroll</div>
+          </div>
+          <div class="col-auto">
+            <div class="h1 mb-0">{{ driver_count }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card {% if alert_count > 0 %}border-warning{% endif %}">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto">
+            <span class="{% if alert_count > 0 %}bg-warning{% else %}bg-teal{% endif %} text-white avatar">
+              <i class="ti ti-bell {% if alert_count > 0 %}pulse{% endif %}"></i>
+            </span>
+          </div>
+          <div class="col">
+            <div class="font-weight-medium">Active Alerts</div>
+            <div class="text-muted">Compliance issues</div>
+          </div>
+          <div class="col-auto">
+            <div class="h1 mb-0 {% if alert_count > 0 %}text-warning{% endif %}">{{ alert_count }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card {% if unpaid_fines > 0 %}border-danger{% endif %}">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto">
+            <span class="{% if unpaid_fines > 0 %}bg-danger{% else %}bg-secondary{% endif %} text-white avatar">
+              <i class="ti ti-receipt-tax"></i>
+            </span>
+          </div>
+          <div class="col">
+            <div class="font-weight-medium">Unpaid Fines</div>
+            <div class="text-muted">Outstanding balance</div>
+          </div>
+          <div class="col-auto">
+            <div class="h1 mb-0 {% if unpaid_fines > 0 %}text-danger{% endif %}">£{{ unpaid_fines|floatformat:0 }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row row-deck row-cards">
+
+  <!-- Compliance Alerts -->
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-shield-check me-2 text-warning"></i>Compliance Alerts</h3>
+        <div class="card-options">
+          <a href="{% url 'fleet:alert_settings' %}" class="btn btn-sm btn-ghost-secondary">Configure</a>
+        </div>
+      </div>
+      {% if all_alerts %}
+      <div class="list-group list-group-flush">
+        {% for alert in all_alerts %}
+        <div class="list-group-item alert-status-{{ alert.status }}">
+          <div class="row align-items-center">
+            <div class="col-auto">
+              {% if alert.status == 'overdue' %}<span class="badge bg-danger">❗ Overdue</span>
+              {% elif alert.status == 'red' %}<span class="badge bg-danger">🔴 Urgent</span>
+              {% elif alert.status == 'full_amber' %}<span class="badge bg-warning text-dark">🟠 Soon</span>
+              {% else %}<span class="badge bg-yellow text-dark">🟡 Due</span>{% endif %}
+            </div>
+            <div class="col">
+              <div class="text-body fw-medium" style="font-size:.85rem">{{ alert.label }}</div>
+              {% if alert.expiry %}<div class="text-muted small">Expires {{ alert.expiry|date:"d M Y" }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body text-center py-5">
+        <i class="ti ti-circle-check text-success" style="font-size:3rem"></i>
+        <p class="text-muted mt-2 mb-0">All documents up to date</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Vehicles Quick View -->
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-truck me-2 text-blue"></i>Vehicles</h3>
+        <div class="card-options">
+          <a href="{% url 'fleet:vehicle_create' %}" class="btn btn-sm btn-primary">+ Add</a>
+        </div>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for v in vehicles %}
+        <a href="{% url 'fleet:vehicle_detail' pk=v.pk %}" class="list-group-item list-group-item-action">
+          <div class="row align-items-center">
+            <div class="col-auto">
+              <span class="avatar avatar-sm {% if v.status == 'active' %}bg-blue-lt{% elif v.status == 'maintenance' %}bg-yellow-lt{% else %}bg-red-lt{% endif %}">
+                <i class="ti ti-truck"></i>
+              </span>
+            </div>
+            <div class="col">
+              <div class="fw-bold"><span class="reg-plate" style="font-size:.8rem;padding:1px 6px">{{ v.registration }}</span></div>
+              <div class="text-muted small">{{ v.name }} — {{ v.get_status_display }}</div>
+            </div>
+            <div class="col-auto">
+              {% with alerts=v.get_alerts %}
+              {% if alerts %}
+              <span class="badge bg-warning text-dark pulse">{{ alerts|length }} alert{% if alerts|length > 1 %}s{% endif %}</span>
+              {% else %}
+              <span class="badge bg-success-lt text-success">OK</span>
+              {% endif %}
+              {% endwith %}
+            </div>
+          </div>
+        </a>
+        {% empty %}
+        <div class="card-body text-center text-muted">No vehicles. <a href="{% url 'fleet:vehicle_create' %}">Add one</a></div>
+        {% endfor %}
+      </div>
+      <div class="card-footer">
+        <a href="{% url 'fleet:vehicle_list' %}" class="btn btn-sm btn-outline-primary w-100">View All Vehicles</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Failed Checks -->
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-alert-triangle me-2 text-danger"></i>Failed Checks</h3>
+      </div>
+      {% if recent_fails %}
+      <div class="list-group list-group-flush">
+        {% for chk in recent_fails %}
+        <a href="{% url 'fleet:daily_check_detail' pk=chk.pk %}" class="list-group-item list-group-item-action">
+          <div class="d-flex align-items-center gap-2">
+            <span class="avatar avatar-sm bg-red-lt text-danger"><i class="ti ti-x"></i></span>
+            <div>
+              <div class="fw-medium small">{{ chk.vehicle.registration }}</div>
+              <div class="text-muted" style="font-size:.75rem">{{ chk.check_date|date:"d M Y" }} · {{ chk.driver.full_name|default:"—" }}</div>
+            </div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body text-center py-4">
+        <i class="ti ti-circle-check text-success" style="font-size:2rem"></i>
+        <p class="text-muted small mt-1 mb-0">No failed checks</p>
+      </div>
+      {% endif %}
+      <div class="card-footer">
+        <a href="{% url 'fleet:daily_check_create' %}" class="btn btn-sm btn-outline-primary w-100">
+          <i class="ti ti-plus me-1"></i>Submit Check
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

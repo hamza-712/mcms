@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if editing %}Edit INV-{{ invoice.invoice_number }}{% else %}Create Invoice{% endif %} — MCMS{% endblock %}
+
+{% block head %}
+<style>
+.inv-bg { background: #ddeeff; padding: 4px 0 20px; }
+.inv-section { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(27,79,114,0.1); margin-bottom: 14px; overflow: hidden; }
+.inv-section-header { background: #1B4F72; color: #fff; padding: 9px 16px; font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+.inv-body { padding: 14px 16px; }
+.ig2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ig3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.ig4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+.ifield { display: flex; flex-direction: column; gap: 3px; }
+.ifield label { font-size: 11px; font-weight: 700; color: #5d7a8a; text-transform: uppercase; letter-spacing: .3px; }
+.ifield input, .ifield select, .ifield textarea { padding: 6px 9px; border: 1px solid #c5d9e8; border-radius: 4px; font-size: 13px; background: #f8fbfd; width: 100%; }
+.ifield input:focus, .ifield select:focus, .ifield textarea:focus { border-color: #2E75B6; background: #fff; outline: none; box-shadow: 0 0 0 2px rgba(46,117,182,.12); }
+.ifield input[readonly], .calc-box { background: #ddeeff !important; color: #1B4F72; font-weight: bold; }
+.add-panel { background: #e8f4fd; border: 1px dashed #2E75B6; border-radius: 6px; padding: 14px 14px 10px; margin-top: 8px; display: none; }
+.add-panel h4 { margin: 0 0 10px; color: #1B4F72; font-size: 13px; border-bottom: 1px solid #b8d9ee; padding-bottom: 6px; }
+.panel-actions { display: flex; gap: 8px; margin-top: 10px; }
+.dim-row { display: flex; align-items: center; gap: 4px; }
+.dim-row input { width: 64px !important; }
+.dim-row span { color: #888; font-weight: bold; font-size: 12px; }
+.total-bar { background: #1B4F72; color: #fff; padding: 10px 16px; display: flex; gap: 32px; align-items: center; }
+.total-bar-item { display: flex; flex-direction: column; }
+.total-bar-item span { font-size: 11px; opacity: .75; text-transform: uppercase; }
+.total-bar-item strong { font-size: 20px; }
+.items-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.items-tbl th { background: #2E75B6; color: #fff; padding: 7px 8px; text-align: left; white-space: nowrap; }
+.items-tbl td { padding: 5px 6px; border-bottom: 1px solid #d5e8f5; vertical-align: middle; }
+.items-tbl td input[type=text], .items-tbl td input[type=number] { padding: 5px 7px; border: 1px solid #c5d9e8; border-radius: 3px; font-size: 12px; width: 100%; background: #f8fbfd; }
+.btn-add-row { background: #27ae60; color: #fff; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.btn-del-row { background: #e74c3c; color: #fff; border: none; padding: 4px 8px; border-radius: 3px; cursor: pointer; font-size: 12px; }
+.chk-label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+</style>
+
+<script>
+// Totals
+function calcTotals() {
+  const v = id => parseFloat(document.getElementById(id)?.value||0);
+  const ne = v('id_weight_non_elec') * v('id_rate_non_elec');
+  const el = v('id_weight_elec')     * v('id_rate_elec');
+  const bw = v('id_box_weight')      * v('id_rate_box');
+  const kgs = v('id_weight_non_elec') + v('id_weight_elec') + v('id_box_weight');
+  const amt = ne + el + bw + v('id_box_charge') + v('id_other_charge') - v('id_discount');
+  const s = (id,val) => { const e = document.getElementById(id); if(e) e.value=val.toFixed(2); };
+  s('c_ne',ne); s('c_el',el); s('c_bw',bw);
+  const ke = document.getElementById('c_kgs'); if(ke) ke.textContent = kgs.toFixed(2);
+  const ae = document.getElementById('c_amt'); if(ae) ae.textContent = '£'+amt.toFixed(2);
+}
+
+// Items
+let iCount = 0;
+function initItems() {
+  const m = document.getElementById('id_items-TOTAL_FORMS');
+  if(m) iCount = parseInt(m.value)||0;
+}
+function addRow() {
+  const tbody = document.getElementById('items-tbody');
+  const mgmt  = document.getElementById('id_items-TOTAL_FORMS');
+  const i = iCount;
+  const tr = document.createElement('tr');
+  tr.id = 'ir'+i;
+  tr.innerHTML = `
+    <td><input type="text" name="items-${i}-description" placeholder="e.g. Clothes" style="width:100%">
+        <input type="hidden" name="items-${i}-id" value=""></td>
+    <td><input type="number" name="items-${i}-quantity" value="1" min="1" style="width:60px" oninput="rowTotal(${i})"></td>
+    <td><input type="number" name="items-${i}-unit_price" value="0" step="0.01" style="width:80px" oninput="rowTotal(${i})"></td>
+    <td id="rt${i}" style="text-align:right;font-weight:bold;color:#1B4F72;">£0.00</td>
+    <td><button type="button" class="btn-del-row" onclick="delRow(${i})">✕</button>
+        <input type="hidden" name="items-${i}-DELETE" id="del${i}" value=""></td>`;
+  tbody.appendChild(tr);
+  iCount++; mgmt.value = iCount;
+}
+function delRow(i) {
+  const tr = document.getElementById('ir'+i);
+  const d = document.getElementById('del'+i);
+  if(d) d.value='on';
+  if(tr) tr.style.display='none';
+}
+function rowTotal(i) {
+  const q = parseFloat(document.querySelector(`[name="items-${i}-quantity"]`)?.value||0);
+  const p = parseFloat(document.querySelector(`[name="items-${i}-unit_price"]`)?.value||0);
+  const e = document.getElementById('rt'+i);
+  if(e) e.textContent='£'+(q*p).toFixed(2);
+}
+
+// Consignees
+function loadConsignees(cid) {
+  if(!cid) return;
+  fetch('/api/v1/customers/'+cid+'/consignees/')
+    .then(r=>r.json()).then(d=>{
+      const s=document.getElementById('id_consignee');
+      s.innerHTML='<option value="">— select consignee —</option>';
+      d.results.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.name+' ('+c.destination+')'; s.appendChild(o); });
+    });
+}
+
+// Inline Add Customer
+function showAddCust() {
+  document.getElementById('add-cust-panel').style.display='block';
+  document.getElementById('btn-add-cust').style.display='none';
+}
+function hideAddCust() {
+  document.getElementById('add-cust-panel').style.display='none';
+  document.getElementById('btn-add-cust').style.display='inline-block';
+}
+function saveCust() {
+  const g=id=>document.getElementById('nc_'+id)?.value||'';
+  const name=g('name');
+  if(!name){alert('Name required');return;}
+  fetch('/api/v1/customers/create/',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
+    body:JSON.stringify({name,mobile:g('mobile'),home_tel:g('home_tel'),email:g('email'),postcode:g('postcode'),house_no:g('house_no'),street_name:g('street_name'),town:g('town')})
+  }).then(r=>r.json()).then(d=>{
+    if(d.error){alert(d.error);return;}
+    const s=document.getElementById('id_customer');
+    const o=document.createElement('option'); o.value=d.id; o.textContent=d.name; o.selected=true;
+    s.appendChild(o); hideAddCust(); loadConsignees(d.id);
+  });
+}
+
+// Inline Add Consignee
+function showAddCons() {
+  const cid=document.getElementById('id_customer').value;
+  if(!cid){alert('Select a customer first.');return;}
+  document.getElementById('add-cons-panel').style.display='block';
+  document.getElementById('btn-add-cons').style.display='none';
+}
+function hideAddCons() {
+  document.getElementById('add-cons-panel').style.display='none';
+  document.getElementById('btn-add-cons').style.display='inline-block';
+}
+function saveCons() {
+  const cid=document.getElementById('id_customer').value;
+  if(!cid){alert('Select customer first.');return;}
+  const g=id=>document.getElementById('nc2_'+id)?.value||'';
+  const name=g('name');
+  if(!name){alert('Name required');return;}
+  fetch('/api/v1/customers/'+cid+'/consignees/create/',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
+    body:JSON.stringify({name,mobile:g('mobile'),state:g('state'),district:g('district'),taluka:g('taluka'),town_village:g('tv'),pin_code:g('pin'),address:g('addr'),destination:g('dest')})
+  }).then(r=>r.json()).then(d=>{
+    if(d.error){alert(d.error);return;}
+    const s=document.getElementById('id_consignee');
+    const o=document.createElement('option'); o.value=d.id; o.textContent=d.name+' ('+d.destination+')'; o.selected=true;
+    s.appendChild(o); hideAddCons();
+  });
+}
+
+function getCsrf(){
+  const c=document.cookie.split('; ').find(r=>r.startsWith('csrftoken='));
+  return c?decodeURIComponent(c.split('=')[1]):'';
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  ['id_weight_non_elec','id_rate_non_elec','id_weight_elec','id_rate_elec',
+   'id_box_weight','id_rate_box','id_box_charge','id_other_charge','id_discount'
+  ].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',calcTotals);});
+  calcTotals();
+  document.getElementById('id_customer')?.addEventListener('change',function(){loadConsignees(this.value);});
+  initItems();
+});
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="inv-bg">
+<div class="page-header" style="padding:0 0 12px;">
+  <h2 class="page-title">{% if editing %}Edit Invoice — INV-{{ invoice.invoice_number }}{% else %}&#128196; Courier Invoice{% endif %}</h2>
+  <a href="{% url 'invoices:list' %}" class="btn btn-secondary">&larr; Back to List</a>
+</div>
+
+<form method="post" id="invoice-form">
+{% csrf_token %}
+{{ formset.management_form }}
+
+<!-- ── 1. Invoice Details ─────────────────────────────────────────── -->
+<div class="inv-section">
+  <div class="inv-section-header">&#128196; Invoice Details</div>
+  <div class="inv-body ig4">
+    <div class="ifield"><label>Invoice Date *</label>{{ form.invoice_date }}{{ form.invoice_date.errors }}</div>
+    <div class="ifield"><label>Destination</label>{{ form.destination }}</div>
+    <div class="ifield"><label>Parcel By</label>{{ form.parcel_by }}</div>
+    <div class="ifield"><label>Reference No.</label>{{ form.reference_no }}</div>
+    <div class="ifield"><label>Status</label>{{ form.status }}</div>
+    <div class="ifield"><label>Total Boxes *</label>{{ form.total_boxes }}</div>
+  </div>
+</div>
+
+<!-- ── 2. Dimensions & Weight ─────────────────────────────────────── -->
+<div class="inv-section">
+  <div class="inv-section-header">&#9878; Dimensions &amp; Weight</div>
+  <div class="inv-body">
+    <div class="ig4" style="margin-bottom:10px;">
+      <div class="ifield">
+        <label>L × H × W (cm)</label>
+        <div class="dim-row">{{ form.dim_l }}<span>×</span>{{ form.dim_h }}<span>×</span>{{ form.dim_w }}</div>
+      </div>
+    </div>
+    <div class="ig4">
+      <div class="ifield"><label>Non-Electric Weight (kg)</label>{{ form.weight_non_elec }}</div>
+      <div class="ifield"><label>Rate (£/kg)</label>{{ form.rate_non_elec }}</div>
+      <div class="ifield"><label>Non-Elec Amount</label><input id="c_ne" readonly class="calc-box" style="width:100%;padding:6px 9px;border:1px solid #a8cadf;border-radius:4px;" value="0.00"></div>
+      <div></div>
+      <div class="ifield"><label>Electric Weight (kg)</label>{{ form.weight_elec }}</div>
+      <div class="ifield"><label>Rate (£/kg)</label>{{ form.rate_elec }}</div>
+      <div class="ifield"><label>Electric Amount</label><input id="c_el" readonly class="calc-box" style="width:100%;padding:6px 9px;border:1px solid #a8cadf;border-radius:4px;" value="0.00"></div>
+      <div></div>
+      <div class="ifield"><label>Box Weight (kg)</label>{{ form.box_weight }}</div>
+      <div class="ifield"><label>Rate (£/kg)</label>{{ form.rate_box }}</div>
+      <div class="ifield"><label>Box Weight Amount</label><input id="c_bw" readonly class="calc-box" style="width:100%;padding:6px 9px;border:1px solid #a8cadf;border-radius:4px;" value="0.00"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 3. Charges & Payment ───────────────────────────────────────── -->
+<div class="inv-section">
+  <div class="inv-section-header">&#128176; Charges &amp; Payment</div>
+  <div class="inv-body">
+    <div class="ig4">
+      <div class="ifield"><label>Box Charge (£) *</label>{{ form.box_charge }}</div>
+      <div class="ifield"><label>Other Charge (£)</label>{{ form.other_charge }}</div>
+      <div class="ifield"><label>Discount (£)</label>{{ form.discount }}</div>
+      <div class="ifield"><label>Custom Duty (£)</label>{{ form.custom_duty }}</div>
+    </div>
+    <div class="ig4" style="margin-top:8px;">
+      <div class="ifield"><label>Paid By</label>{{ form.paid_by }}</div>
+      <div class="ifield"><label>Paid Amount (£)</label>{{ form.paid_amount }}</div>
+      <div class="ifield"><label>Parcel Value</label>{{ form.parcel_value }}</div>
+      <div class="ifield"><label>Currency</label>{{ form.parcel_currency }}</div>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:20px;">
+      <label class="chk-label">{{ form.is_fragile }} &#128230; Fragile Item</label>
+      <label class="chk-label">{{ form.is_online_order }} &#128247; Online Order</label>
+    </div>
+  </div>
+  <div class="total-bar">
+    <div class="total-bar-item"><span>Total Kgs</span><strong id="c_kgs">0.00</strong></div>
+    <div class="total-bar-item" style="margin-left:auto;"><span>Total Amount</span><strong id="c_amt">£0.00</strong></div>
+  </div>
+</div>
+
+<!-- ── 4. Sender & Receiver ───────────────────────────────────────── -->
+<div class="inv-section">
+  <div class="inv-section-header">&#128100; Sender &amp; Receiver</div>
+  <div class="inv-body ig2">
+    <!-- SENDER -->
+    <div>
+      <div class="ifield" style="margin-bottom:8px;">
+        <label>Sender (Customer) *</label>
+        {{ form.customer }}{{ form.customer.errors }}
+      </div>
+      <button type="button" id="btn-add-cust" onclick="showAddCust()" class="btn btn-secondary" style="font-size:12px;">&#43; New Customer</button>
+      <div id="add-cust-panel" class="add-panel">
+        <h4>&#43; Quick Add Customer</h4>
+        <div class="ig2">
+          <div class="ifield"><label>Full Name *</label><input type="text" id="nc_name" placeholder="Full name"></div>
+          <div class="ifield"><label>Mobile</label><input type="text" id="nc_mobile" placeholder="Mobile no."></div>
+          <div class="ifield"><label>Home Tel.</label><input type="text" id="nc_home_tel"></div>
+          <div class="ifield"><label>Email</label><input type="email" id="nc_email"></div>
+          <div class="ifield"><label>House No.</label><input type="text" id="nc_house_no"></div>
+          <div class="ifield"><label>Street Name</label><input type="text" id="nc_street_name"></div>
+          <div class="ifield"><label>Town</label><input type="text" id="nc_town"></div>
+          <div class="ifield"><label>Post Code</label><input type="text" id="nc_postcode"></div>
+        </div>
+        <div class="panel-actions">
+          <button type="button" onclick="saveCust()" class="btn btn-primary" style="font-size:12px;">Save &amp; Select</button>
+          <button type="button" onclick="hideAddCust()" class="btn btn-secondary" style="font-size:12px;">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONSIGNEE -->
+    <div>
+      <div class="ifield" style="margin-bottom:8px;">
+        <label>Consignee (Receiver) *</label>
+        {{ form.consignee }}{{ form.consignee.errors }}
+        <small style="color:#888;font-size:11px;">Select customer first — consignees load automatically.</small>
+      </div>
+      <button type="button" id="btn-add-cons" onclick="showAddCons()" class="btn btn-secondary" style="font-size:12px;">&#43; New Consignee</button>
+      <div id="add-cons-panel" class="add-panel">
+        <h4>&#43; Quick Add Consignee (Pakistan Receiver)</h4>
+        <div class="ig2">
+          <div class="ifield"><label>Full Name *</label><input type="text" id="nc2_name" placeholder="Full name"></div>
+          <div class="ifield"><label>Mobile</label><input type="text" id="nc2_mobile"></div>
+          <div class="ifield"><label>State / Province</label><input type="text" id="nc2_state"></div>
+          <div class="ifield"><label>District</label><input type="text" id="nc2_district"></div>
+          <div class="ifield"><label>Taluka</label><input type="text" id="nc2_taluka"></div>
+          <div class="ifield"><label>Town / Village</label><input type="text" id="nc2_tv"></div>
+          <div class="ifield"><label>Pin / Zip</label><input type="text" id="nc2_pin"></div>
+          <div class="ifield"><label>Destination</label>
+            <select id="nc2_dest"><option value="PAKISTAN">Pakistan</option><option value="OTHER">Other</option></select>
+          </div>
+          <div class="ifield" style="grid-column:span 2;"><label>Full Address</label><textarea id="nc2_addr" rows="2" style="width:100%;padding:5px 8px;border:1px solid #c5d9e8;border-radius:4px;font-size:12px;"></textarea></div>
+        </div>
+        <div class="panel-actions">
+          <button type="button" onclick="saveCons()" class="btn btn-primary" style="font-size:12px;">Save &amp; Select</button>
+          <button type="button" onclick="hideAddCons()" class="btn btn-secondary" style="font-size:12px;">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 5. Courier Items ───────────────────────────────────────────── -->
+<div class="inv-section">
+  <div class="inv-section-header">
+    &#128230; Courier Items
+    <button type="button" onclick="addRow()" class="btn-add-row">&#43; Add Item Row</button>
+  </div>
+  <div class="inv-body" style="padding:10px 14px;">
+    <table class="items-tbl">
+      <thead>
+        <tr>
+          <th style="width:46%">Description</th>
+          <th style="width:12%">Qty</th>
+          <th style="width:15%">Unit Price (£)</th>
+          <th style="width:12%">Total</th>
+          <th style="width:15%">Del.</th>
+        </tr>
+      </thead>
+      <tbody id="items-tbody">
+        {% for ifrm in formset %}
+        <tr id="ir{{ forloop.counter0 }}">
+          <td>{{ ifrm.description }}{{ ifrm.id }}</td>
+          <td>{{ ifrm.quantity }}</td>
+          <td>{{ ifrm.unit_price }}</td>
+          <td id="rt{{ forloop.counter0 }}" style="text-align:right;font-weight:bold;color:#1B4F72;">
+            £{% if ifrm.instance.pk %}{{ ifrm.instance.total_amount|floatformat:2 }}{% else %}0.00{% endif %}
+          </td>
+          <td>
+            {{ ifrm.DELETE }}
+            <button type="button" class="btn-del-row"
+              onclick="this.closest('tr').style.display='none';this.closest('tr').querySelector('[id$=DELETE]').value='on';">✕</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if form.errors or formset.errors %}
+<div class="alert alert-error">Please fix the form errors above.</div>
+{% endif %}
+
+<div class="form-actions" style="padding-bottom:24px;">
+  <button type="submit" class="btn btn-primary" style="padding:10px 28px;font-size:14px;">
+    &#10003; {% if editing %}Update Invoice{% else %}Create Invoice{% endif %}
+  </button>
+  <a href="{% url 'invoices:list' %}" class="btn btn-secondary">Cancel</a>
+</div>
+</form>
+</div>
+{% endblock %}

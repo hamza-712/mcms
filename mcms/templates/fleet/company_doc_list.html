@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Company Documents — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Company Documents</h2>
+      <div class="text-muted mt-1">Operator licences, insurance, council contracts &amp; more</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:company_doc_add' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Add Document
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+      <label class="text-muted small">Category:</label>
+      <select name="category" class="form-select form-select-sm w-auto">
+        <option value="">All Categories</option>
+        <option value="operator_licence" {% if cat_filter == 'operator_licence' %}selected{% endif %}>Operator Licence</option>
+        <option value="company_registration" {% if cat_filter == 'company_registration' %}selected{% endif %}>Company Registration</option>
+        <option value="council_contract" {% if cat_filter == 'council_contract' %}selected{% endif %}>Council / Government</option>
+        <option value="insurance" {% if cat_filter == 'insurance' %}selected{% endif %}>Insurance</option>
+        <option value="other" {% if cat_filter == 'other' %}selected{% endif %}>Other</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if cat_filter %}<a href="?" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Title</th>
+          <th>Issuing Body</th>
+          <th>Issue Date</th>
+          <th>Expiry</th>
+          <th>Renewal</th>
+          <th>Alert</th>
+          <th>File</th>
+          <th width="90"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for doc in docs %}
+      <tr>
+        <td><span class="badge bg-secondary-lt">{{ doc.get_category_display }}</span></td>
+        <td class="fw-medium">{{ doc.title }}</td>
+        <td class="text-muted small">{{ doc.issuing_body|default:"—" }}</td>
+        <td>{{ doc.issue_date|date:"d M Y"|default:"—" }}</td>
+        <td>{{ doc.expiry_date|date:"d M Y"|default:"—" }}</td>
+        <td class="text-muted">{{ doc.renewal_date|date:"d M Y"|default:"—" }}</td>
+        <td>
+          {% with s=doc.alert_status %}
+          {% if s == 'overdue' %}<span class="badge bg-danger pulse">❗ Overdue</span>
+          {% elif s == 'red' %}<span class="badge bg-danger">🔴 3 Days</span>
+          {% elif s == 'full_amber' %}<span class="badge bg-warning text-dark">🟠 Urgent</span>
+          {% elif s == 'light_amber' %}<span class="badge bg-yellow text-dark">🟡 Due Soon</span>
+          {% else %}<span class="badge bg-success-lt text-success">OK</span>{% endif %}
+          {% endwith %}
+        </td>
+        <td>
+          {% if doc.file %}<a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-paperclip me-1"></i>View</a>{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{% url 'fleet:company_doc_edit' pk=doc.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-pencil"></i></a>
+            <form method="post" action="{% url 'fleet:company_doc_delete' pk=doc.pk %}" onsubmit="return confirm('Delete this document?')">
+              {% csrf_token %}<button type="submit" class="btn btn-sm btn-ghost-danger"><i class="ti ti-trash"></i></button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="text-center text-muted py-5">No company documents added.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

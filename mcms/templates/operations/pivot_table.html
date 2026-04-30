@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}
+<style>
+.pivot-wrap { overflow-x:auto; }
+.pivot-table { font-size:.75rem; border-collapse:collapse; min-width:100%; }
+.pivot-table th, .pivot-table td { border:1px solid #dee2e6; padding:4px 8px; white-space:nowrap; }
+.pivot-table thead th { background:#1f4e79; color:#fff; font-size:.68rem; text-transform:uppercase; text-align:center; }
+.pivot-table thead th.row-hdr { background:#2c5f8a; text-align:left; }
+.pivot-table tbody tr:nth-child(even) { background:#f8f9fb; }
+.pivot-table tbody tr:hover { background:#e8f0fe; }
+.pivot-table .row-label { font-weight:600; position:sticky; left:0; background:#fff; z-index:1; min-width:160px; }
+.pivot-table tbody tr:nth-child(even) .row-label { background:#f8f9fb; }
+.pivot-table tbody tr:hover .row-label { background:#e8f0fe; }
+.cell-inner { display:flex; flex-direction:column; align-items:center; gap:1px; }
+.cell-count { font-weight:700; font-size:.78rem; color:#1a1a2e; }
+.cell-rev   { font-size:.68rem; color:#2fb344; }
+.pivot-table tfoot td { background:#1f4e79; color:#fff; font-weight:700; text-align:center; }
+.pivot-table tfoot .row-label { background:#1f4e79; color:#fff; }
+.filter-bar { background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:.7rem 1rem; margin-bottom:1rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-xl py-3">
+
+  <div class="d-flex align-items-center mb-3">
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0"><i class="ti ti-table me-1 text-blue"></i>{{ title }}</h2>
+  </div>
+
+  <!-- Filters -->
+  <form method="get" class="filter-bar">
+    <div class="row g-2 align-items-end">
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">From</label>
+        <input type="date" name="from" value="{{ date_from }}" class="form-control form-control-sm" style="width:135px">
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">To</label>
+        <input type="date" name="to" value="{{ date_to }}" class="form-control form-control-sm" style="width:135px">
+      </div>
+      <div class="col-auto">
+        <label class="form-label mb-1" style="font-size:.7rem;text-transform:uppercase;color:#6c757d">Pivot By</label>
+        <select name="by" class="form-select form-select-sm" style="width:130px">
+          <option value="vehicle" {% if pivot_by == 'vehicle' %}selected{% endif %}>Vehicle</option>
+          <option value="client"  {% if pivot_by == 'client'  %}selected{% endif %}>Client</option>
+          <option value="driver"  {% if pivot_by == 'driver'  %}selected{% endif %}>Driver</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+      </div>
+    </div>
+  </form>
+
+  <p class="text-muted mb-2" style="font-size:.75rem;">Each cell = job count / revenue. Columns = ISO weeks (Mon–Sun).</p>
+
+  {% if rows %}
+  <div class="pivot-wrap">
+    <table class="pivot-table">
+      <thead>
+        <tr>
+          <th class="row-hdr">{{ pivot_by|title }}</th>
+          {% for w in weeks %}
+          <th>{{ w|date:"d M" }}</th>
+          {% endfor %}
+          <th>Total Jobs</th>
+          <th>Total £</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="row-label">{{ row.label }}</td>
+        {% for cell in row.cells %}
+        <td class="text-center {% if cell.count == 0 %}text-muted{% endif %}">
+          {% if cell.count > 0 %}
+          <div class="cell-inner">
+            <span class="cell-count">{{ cell.count }}</span>
+            <span class="cell-rev">£{{ cell.revenue|floatformat:0 }}</span>
+          </div>
+          {% else %}—{% endif %}
+        </td>
+        {% endfor %}
+        <td class="text-center cell-count">{{ row.total_count }}</td>
+        <td class="text-center cell-rev" style="font-weight:700;">£{{ row.total_revenue|floatformat:0 }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td class="row-label">TOTAL</td>
+          {% for ct in col_totals %}
+          <td class="text-center">
+            {% if ct.count > 0 %}<div class="cell-inner"><span>{{ ct.count }}</span><span style="font-size:.65rem;">£{{ ct.revenue|floatformat:0 }}</span></div>{% else %}—{% endif %}
+          </td>
+          {% endfor %}
+          <td class="text-center">{% for r in rows %}{{ r.total_count }}{% if not forloop.last %}+{% endif %}{% endfor %}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center text-muted py-5">No completed jobs found for this date range.</div>
+  {% endif %}
+
+</div>
+{% endblock %}

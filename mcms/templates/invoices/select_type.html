@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}New Invoice — MCMS{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Create Invoice</h2>
+      <div class="text-muted mt-1">Choose the invoice type</div>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards justify-content-center">
+  <!-- Parcel Booking -->
+  <div class="col-md-5">
+    <a href="{% url 'invoices:parcel_create' %}" class="text-decoration-none">
+      <div class="card card-link card-link-pop h-100">
+        <div class="card-body text-center py-5">
+          <div class="mb-3">
+            <span class="avatar avatar-xl bg-blue text-white" style="font-size:2rem">
+              <i class="ti ti-package"></i>
+            </span>
+          </div>
+          <h3 class="mb-2">Parcel Booking Invoice</h3>
+          <p class="text-muted mb-0">
+            Cargo &amp; freight invoices for UK–Pakistan shipments.<br>
+            Includes weight, rates, customs duty, boxes.
+          </p>
+          <div class="mt-4">
+            <span class="btn btn-primary px-4">
+              <i class="ti ti-plus me-1"></i>Create Parcel Invoice
+            </span>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <!-- Custom Invoice -->
+  <div class="col-md-5">
+    <a href="{% url 'invoices:custom_create' %}" class="text-decoration-none">
+      <div class="card card-link card-link-pop h-100">
+        <div class="card-body text-center py-5">
+          <div class="mb-3">
+            <span class="avatar avatar-xl bg-teal text-white" style="font-size:2rem">
+              <i class="ti ti-file-invoice"></i>
+            </span>
+          </div>
+          <h3 class="mb-2">Custom Invoice</h3>
+          <p class="text-muted mb-0">
+            General-purpose invoices with From/To banking details.<br>
+            Line items, VAT, due date &amp; professional PDF export.
+          </p>
+          <div class="mt-4">
+            <span class="btn btn-teal px-4" style="background:#0ca678;color:#fff">
+              <i class="ti ti-plus me-1"></i>Create Custom Invoice
+            </span>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}Leave — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Leave Requests</h2>
+      <div class="text-muted mt-1">Driver leave and absence management</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:leave_add' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Record Leave
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="text-muted small">Status:</label>
+      <select name="status" class="form-select form-select-sm w-auto">
+        <option value="">All</option>
+        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if status_filter %}<a href="?" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Driver</th>
+          <th>Type</th>
+          <th>From</th>
+          <th>To</th>
+          <th class="text-center">Days</th>
+          <th>Paid</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for leave in leaves %}
+      <tr>
+        <td>
+          <a href="{% url 'fleet:driver_detail' pk=leave.driver.pk %}" class="fw-medium text-body">{{ leave.driver.full_name }}</a>
+        </td>
+        <td>{{ leave.get_leave_type_display }}</td>
+        <td>{{ leave.start_date|date:"d M Y" }}</td>
+        <td>{{ leave.end_date|date:"d M Y" }}</td>
+        <td class="text-center fw-medium">{{ leave.days }}</td>
+        <td>
+          {% if leave.is_paid %}<span class="badge bg-success-lt text-success">Paid</span>
+          {% else %}<span class="badge bg-secondary">Unpaid</span>{% endif %}
+        </td>
+        <td>
+          {% if leave.status == 'approved' %}<span class="badge bg-success-lt text-success">Approved</span>
+          {% elif leave.status == 'pending' %}<span class="badge bg-warning-lt text-warning">Pending</span>
+          {% elif leave.status == 'rejected' %}<span class="badge bg-danger-lt text-danger">Rejected</span>
+          {% else %}<span class="badge bg-secondary">{{ leave.get_status_display }}</span>{% endif %}
+        </td>
+        <td>
+          {% if leave.status == 'pending' %}
+          <form method="post" action="{% url 'fleet:leave_approve' pk=leave.pk %}" class="d-flex gap-1">
+            {% csrf_token %}
+            <button name="action" value="approve" class="btn btn-sm btn-success"><i class="ti ti-check me-1"></i>Approve</button>
+            <button name="action" value="reject" class="btn btn-sm btn-ghost-danger"><i class="ti ti-x me-1"></i>Reject</button>
+          </form>
+          {% else %}
+          <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="text-center text-muted py-5">No leave requests.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

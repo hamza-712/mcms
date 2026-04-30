@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Contracts — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Contracts</h2>
+      <div class="text-muted mt-1">Employee &amp; company contracts</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:contract_add' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Add Contract
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="text-muted small">Type:</label>
+      <select name="type" class="form-select form-select-sm w-auto">
+        <option value="">All Types</option>
+        <option value="employee" {% if type_filter == 'employee' %}selected{% endif %}>Employee</option>
+        <option value="company" {% if type_filter == 'company' %}selected{% endif %}>Company</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if type_filter %}<a href="?" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Title</th>
+          <th>Counterparty</th>
+          <th>Driver</th>
+          <th>Start</th>
+          <th>End</th>
+          <th>Status</th>
+          <th>Alert</th>
+          <th>File</th>
+          <th width="60"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for c in contracts %}
+      <tr>
+        <td><span class="badge bg-secondary-lt">{{ c.get_contract_type_display }}</span></td>
+        <td class="fw-medium">{{ c.title }}</td>
+        <td class="text-muted small">{{ c.counterparty }}</td>
+        <td>
+          {% if c.driver %}
+          <a href="{% url 'fleet:driver_detail' pk=c.driver.pk %}" class="text-body small">{{ c.driver.full_name }}</a>
+          {% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td>{{ c.start_date|date:"d M Y" }}</td>
+        <td>{{ c.end_date|date:"d M Y"|default:"—" }}</td>
+        <td>
+          {% if c.status == 'active' %}<span class="badge bg-success-lt text-success">Active</span>
+          {% elif c.status == 'expired' %}<span class="badge bg-danger-lt text-danger">Expired</span>
+          {% elif c.status == 'terminated' %}<span class="badge bg-secondary">Terminated</span>
+          {% else %}<span class="badge bg-warning-lt text-warning">{{ c.get_status_display }}</span>{% endif %}
+        </td>
+        <td>
+          {% with s=c.alert_status %}
+          {% if s == 'overdue' %}<span class="badge bg-danger">❗</span>
+          {% elif s == 'red' %}<span class="badge bg-danger">🔴</span>
+          {% elif s == 'full_amber' %}<span class="badge bg-warning text-dark">🟠</span>
+          {% elif s == 'light_amber' %}<span class="badge bg-yellow text-dark">🟡</span>
+          {% else %}<span class="text-muted">—</span>{% endif %}
+          {% endwith %}
+        </td>
+        <td>
+          {% if c.file %}<a href="{{ c.file.url }}" target="_blank" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-paperclip"></i></a>{% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td><a href="{% url 'fleet:contract_edit' pk=c.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-pencil"></i></a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10" class="text-center text-muted py-5">No contracts added.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

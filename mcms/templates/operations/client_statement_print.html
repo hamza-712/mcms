@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4; margin: 1.5cm 2cm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #222; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1f4e79; padding-bottom: 8px; margin-bottom: 16px; }
+  .company-name { font-size: 18pt; font-weight: 700; color: #1f4e79; }
+  .doc-title { font-size: 13pt; font-weight: 700; color: #444; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .meta-box { border: 1px solid #dee2e6; border-radius: 4px; padding: 8px 10px; }
+  .meta-box label { font-size: 7pt; text-transform: uppercase; color: #888; display: block; margin-bottom: 2px; }
+  .meta-box .val { font-size: 11pt; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 9pt; }
+  th { background: #1f4e79; color: #fff; padding: 5px 7px; text-align: left; font-size: 8pt; }
+  th.r, td.r { text-align: right; }
+  td { padding: 4px 7px; border-bottom: 1px solid #f0f0f0; }
+  tr:nth-child(even) td { background: #f8f9fb; }
+  .tfoot td { font-weight: 700; background: #e9ecef; border-top: 2px solid #adb5bd; }
+  .summary-box { border: 2px solid #1f4e79; border-radius: 4px; padding: 10px 14px; margin-top: 12px; }
+  .summary-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 10pt; }
+  .summary-row.total { font-size: 12pt; font-weight: 700; border-top: 1px solid #1f4e79; margin-top: 4px; padding-top: 6px; }
+  .positive { color: #166534; }
+  .negative { color: #b91c1c; }
+  .footer { margin-top: 20px; font-size: 8pt; color: #888; border-top: 1px solid #dee2e6; padding-top: 8px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <div class="company-name">Demo Logistics</div>
+    <div style="font-size:8pt;color:#888;">Fleet & Operations Management</div>
+  </div>
+  <div style="text-align:right;">
+    <div class="doc-title">Client Statement</div>
+    <div style="font-size:9pt;color:#555;">Period: {{ date_from }} – {{ date_to }}</div>
+    <div style="font-size:8pt;color:#888;">Generated: {{ generated }}</div>
+  </div>
+</div>
+
+<div class="meta-grid">
+  <div class="meta-box">
+    <label>Client</label>
+    <div class="val">{{ client.name }}</div>
+    <div style="font-size:8pt;color:#666;">{{ client.code }}</div>
+  </div>
+  <div class="meta-box">
+    <label>Contact</label>
+    <div>{{ client.contact_name|default:"—" }}</div>
+    <div style="font-size:8pt;color:#666;">{{ client.contact_phone }}</div>
+  </div>
+</div>
+
+<!-- Jobs -->
+<table>
+  <thead><tr>
+    <th>Date</th><th>Vehicle</th><th>Driver</th><th>Sideman</th>
+    <th class="r">Invoice (ex-VAT)</th><th class="r">VAT</th><th class="r">Van Hire</th><th class="r">Net</th>
+  </tr></thead>
+  <tbody>
+  {% for j in jobs %}
+  <tr>
+    <td>{{ j.date|date:"d/m/Y" }}</td>
+    <td>{{ j.vehicle.registration }}</td>
+    <td>{{ j.display_driver }}</td>
+    <td>{{ j.display_sideman }}</td>
+    <td class="r">£{{ j.invoice_amount|floatformat:2 }}</td>
+    <td class="r">£{{ j.invoice_vat|floatformat:2 }}</td>
+    <td class="r">{% if j.van_hire_cost %}£{{ j.van_hire_cost|floatformat:2 }}{% else %}—{% endif %}</td>
+    <td class="r">£{{ j.net_revenue|floatformat:2 }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr>
+    <td colspan="4">TOTAL ({{ job_totals.count }} jobs)</td>
+    <td class="r tfoot">£{{ job_totals.invoiced|floatformat:2|default:"0.00" }}</td>
+    <td class="r tfoot">£{{ job_totals.vat|floatformat:2|default:"0.00" }}</td>
+    <td class="r tfoot">£{{ job_totals.van_hire|floatformat:2|default:"0.00" }}</td>
+    <td></td>
+  </tr></tfoot>
+</table>
+
+<!-- Payments received -->
+{% if payments %}
+<table>
+  <thead><tr><th>Date</th><th>Reference</th><th class="r">Amount Received</th></tr></thead>
+  <tbody>
+  {% for p in payments %}
+  <tr><td>{{ p.date|date:"d/m/Y" }}</td><td>{{ p.reference|default:"—" }}</td><td class="r positive">£{{ p.amount|floatformat:2 }}</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="2">Total Received</td><td class="r tfoot positive">£{{ total_received|floatformat:2 }}</td></tr></tfoot>
+</table>
+{% endif %}
+
+<!-- Van hire payments -->
+{% if van_hire_payments %}
+<table>
+  <thead><tr><th>Date</th><th>Reference</th><th class="r">Van Hire Paid</th></tr></thead>
+  <tbody>
+  {% for p in van_hire_payments %}
+  <tr><td>{{ p.date|date:"d/m/Y" }}</td><td>{{ p.reference|default:"—" }}</td><td class="r negative">£{{ p.amount|floatformat:2 }}</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="2">Total Van Hire Paid</td><td class="r tfoot negative">£{{ total_hire_paid|floatformat:2 }}</td></tr></tfoot>
+</table>
+{% endif %}
+
+<!-- Summary -->
+<div class="summary-box">
+  <div class="summary-row"><span>Total Invoiced to {{ client.name }}</span><span>£{{ job_totals.invoiced|floatformat:2|default:"0.00" }}</span></div>
+  <div class="summary-row"><span>Payments Received</span><span class="positive">– £{{ total_received|floatformat:2 }}</span></div>
+  <div class="summary-row total {% if outstanding > 0 %}positive{% else %}negative{% endif %}">
+    <span>Balance Outstanding (they owe us)</span><span>£{{ outstanding|floatformat:2 }}</span>
+  </div>
+  {% if hire_balance %}
+  <div class="summary-row" style="margin-top:8px;"><span>Van Hire Incurred</span><span>£{{ job_totals.van_hire|floatformat:2|default:"0.00" }}</span></div>
+  <div class="summary-row"><span>Van Hire Paid</span><span class="positive">– £{{ total_hire_paid|floatformat:2 }}</span></div>
+  <div class="summary-row total {% if hire_balance > 0 %}negative{% endif %}">
+    <span>Van Hire Balance (we owe them)</span><span>£{{ hire_balance|floatformat:2 }}</span>
+  </div>
+  {% endif %}
+</div>
+
+<div class="footer">This statement was generated by MCMS — Meezan Cargo Management System. Please contact us if you have any queries.</div>
+</body>
+</html>

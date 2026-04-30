@@ -1,0 +1,361 @@
+{% extends 'base.html' %}
+{% block title %}{{ driver.full_name }} — Fleet{% endblock %}
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-auto">
+      <span class="avatar avatar-lg bg-blue text-white" style="font-size:1.25rem">
+        {{ driver.first_name|first|upper }}{{ driver.last_name|first|upper }}
+      </span>
+    </div>
+    <div class="col">
+      <div class="text-muted small mb-1"><a href="{% url 'fleet:driver_list' %}">Drivers</a> / {{ driver.employee_id }}</div>
+      <h2 class="page-title">{{ driver.full_name }}</h2>
+      <div class="text-muted mt-1">
+        {{ driver.get_employment_type_display }} · {{ driver.get_rate_type_display }} · £{{ driver.daily_rate }}/day
+        <span class="badge ms-1 {% if driver.status == 'active' %}bg-success-lt text-success{% elif driver.status == 'on_leave' %}bg-warning-lt text-warning{% else %}bg-danger-lt text-danger{% endif %}">
+          {{ driver.get_status_display }}
+        </span>
+      </div>
+    </div>
+    <div class="col-auto ms-auto">
+      <div class="btn-list">
+        <a href="{% url 'fleet:driver_mindmap' pk=driver.pk %}" class="btn btn-outline-purple">
+          <i class="ti ti-sitemap me-1"></i>Mind Map
+        </a>
+        <a href="{% url 'fleet:driver_edit' pk=driver.pk %}" class="btn btn-outline-secondary">
+          <i class="ti ti-pencil me-1"></i>Edit
+        </a>
+        <a href="{% url 'fleet:wage_add_driver' driver_pk=driver.pk %}" class="btn btn-primary">
+          <i class="ti ti-coin-pound me-1"></i>Add Wage
+        </a>
+        <a href="{% url 'fleet:leave_add_driver' driver_pk=driver.pk %}" class="btn btn-outline-secondary">
+          <i class="ti ti-calendar-off me-1"></i>Record Leave
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Alerts -->
+{% if alerts %}
+<div class="row mb-3">
+  {% for a in alerts %}
+  <div class="col-md-6 col-lg-4 mb-2">
+    <div class="alert alert-warning mb-0 alert-status-{{ a.status }} py-2">
+      {% if a.status == 'overdue' %}<span class="badge bg-danger me-1">❗ Overdue</span>
+      {% elif a.status == 'red' %}<span class="badge bg-danger me-1">🔴 Urgent</span>
+      {% elif a.status == 'full_amber' %}<span class="badge bg-warning text-dark me-1">🟠 Soon</span>
+      {% else %}<span class="badge bg-yellow text-dark me-1">🟡 Due</span>{% endif %}
+      <strong>{{ a.label }}</strong>
+      {% if a.expiry %}<div class="text-muted small">Expires {{ a.expiry|date:"d M Y" }}</div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Info + Leave Summary Row -->
+<div class="row row-cards mb-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Driver Information</h3></div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Phone</div>
+            <div class="fw-medium">{{ driver.phone|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Email</div>
+            <div class="fw-medium">{{ driver.email|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">NI Number</div>
+            <div class="fw-medium">{{ driver.ni_number|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Tax Code</div>
+            <div class="fw-medium">{{ driver.tax_code|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Joined</div>
+            <div class="fw-medium">{{ driver.join_date|date:"d M Y" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Driving Licence</div>
+            <div class="fw-medium">{{ driver.licence_number|default:"—" }} <span class="text-muted">(exp. {{ driver.licence_expiry|date:"d M Y"|default:"N/A" }})</span></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">DBS Expiry</div>
+            <div class="fw-medium">{{ driver.dbs_expiry|date:"d M Y"|default:"—" }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted small mb-1">Right to Work</div>
+            <div class="fw-medium">{{ driver.right_to_work_expiry|date:"d M Y"|default:"—" }}</div>
+          </div>
+          <div class="col-12">
+            <div class="text-muted small mb-1">Address</div>
+            <div class="fw-medium">{{ driver.address|default:"—" }}</div>
+          </div>
+          <div class="col-12">
+            <div class="text-muted small mb-1">Emergency Contact</div>
+            <div class="fw-medium">{{ driver.emergency_contact_name|default:"—" }} {{ driver.emergency_contact_phone }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    {% if entitlement %}
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-calendar me-2 text-blue"></i>Annual Leave {{ entitlement.year }}</h3></div>
+      <div class="card-body">
+        <div class="row g-2 text-center">
+          <div class="col-4">
+            <div class="h2 mb-0 text-primary">{{ entitlement.days_remaining }}</div>
+            <div class="text-muted small">Remaining</div>
+          </div>
+          <div class="col-4">
+            <div class="h2 mb-0">{{ entitlement.days_taken }}</div>
+            <div class="text-muted small">Taken</div>
+          </div>
+          <div class="col-4">
+            <div class="h2 mb-0 text-muted">{{ entitlement.annual_days }}</div>
+            <div class="text-muted small">Entitlement</div>
+          </div>
+        </div>
+        {% if entitlement.carried_over %}<div class="text-muted text-center small mt-2">+{{ entitlement.carried_over }} carried over</div>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-truck me-2 text-blue"></i>Current Vehicle</h3></div>
+      <div class="card-body">
+        {% for asgn in assignments %}{% if asgn.is_current %}
+        <div class="d-flex align-items-center gap-2">
+          <span class="avatar bg-blue-lt text-blue"><i class="ti ti-truck"></i></span>
+          <div>
+            <div class="fw-bold"><span class="reg-plate">{{ asgn.vehicle.registration }}</span></div>
+            <div class="text-muted small">{{ asgn.vehicle.name }}</div>
+          </div>
+          <a href="{% url 'fleet:vehicle_detail' pk=asgn.vehicle.pk %}" class="btn btn-sm btn-ghost-secondary ms-auto">View</a>
+        </div>
+        {% endif %}{% empty %}
+        <div class="text-muted small">No active assignment.</div>
+        {% endfor %}
+        <div class="mt-2">
+          <a href="{% url 'fleet:driver_assign_vehicle' driver_pk=driver.pk %}" class="btn btn-sm btn-outline-secondary">
+            <i class="ti ti-plus me-1"></i>Assign Vehicle
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="card">
+  <div class="card-header">
+    <ul class="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
+      <li class="nav-item"><a href="#tab-docs" class="nav-link active" data-bs-toggle="tab"><i class="ti ti-file me-1"></i>Documents</a></li>
+      <li class="nav-item"><a href="#tab-wages" class="nav-link" data-bs-toggle="tab"><i class="ti ti-coin-pound me-1"></i>Wages</a></li>
+      <li class="nav-item"><a href="#tab-leave" class="nav-link" data-bs-toggle="tab"><i class="ti ti-calendar-off me-1"></i>Leave</a></li>
+      <li class="nav-item"><a href="#tab-fines" class="nav-link" data-bs-toggle="tab"><i class="ti ti-receipt-tax me-1"></i>Fines</a></li>
+      <li class="nav-item"><a href="#tab-contracts" class="nav-link" data-bs-toggle="tab"><i class="ti ti-file-invoice me-1"></i>Contracts</a></li>
+      <li class="nav-item"><a href="#tab-vehicles" class="nav-link" data-bs-toggle="tab"><i class="ti ti-truck me-1"></i>Vehicles</a></li>
+    </ul>
+  </div>
+  <div class="card-body">
+    <div class="tab-content">
+
+      <!-- Documents -->
+      <div class="tab-pane active show" id="tab-docs">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="mb-0">Driver Documents</h4>
+          <a href="{% url 'fleet:driver_doc_add' driver_pk=driver.pk %}" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>Add Document</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover">
+            <thead><tr><th>Type</th><th>Title</th><th>Expiry</th><th>Status</th><th>File</th></tr></thead>
+            <tbody>
+            {% for doc in documents %}
+            <tr>
+              <td class="text-muted small">{{ doc.get_category_display }}</td>
+              <td class="fw-medium">{{ doc.title }}</td>
+              <td>{{ doc.expiry_date|date:"d M Y"|default:"—" }}</td>
+              <td>
+                {% with s=doc.alert_status %}
+                {% if s == 'ok' %}<span class="badge bg-success-lt text-success">OK</span>
+                {% elif s == 'light_amber' %}<span class="badge bg-yellow-lt text-yellow">Due Soon</span>
+                {% elif s == 'full_amber' %}<span class="badge bg-warning text-dark">Urgent</span>
+                {% elif s == 'red' %}<span class="badge bg-danger">3 Days!</span>
+                {% else %}<span class="badge bg-danger">❗ Overdue</span>{% endif %}
+                {% endwith %}
+              </td>
+              <td>{% if doc.file %}<a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-paperclip me-1"></i>View</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No documents added.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Wages -->
+      <div class="tab-pane" id="tab-wages">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="mb-0">Wage Records</h4>
+          <a href="{% url 'fleet:wage_add_driver' driver_pk=driver.pk %}" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>Add Record</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover">
+            <thead><tr><th>Period</th><th>Driver Days</th><th>Sideman Days</th><th>Rate</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Status</th><th width="60"></th></tr></thead>
+            <tbody>
+            {% for w in wage_records %}
+            <tr>
+              <td class="small">{{ w.period_start|date:"d M Y" }} – {{ w.period_end|date:"d M Y" }}</td>
+              <td class="text-center">{{ w.days_as_driver }}</td>
+              <td class="text-center">{{ w.days_as_sideman }}</td>
+              <td class="text-muted">£{{ w.daily_rate }}/day</td>
+              <td>£{{ w.gross_amount }}</td>
+              <td class="text-danger">-£{{ w.fine_deductions|add:w.advance_deductions|add:w.other_deductions }}</td>
+              <td class="fw-bold text-primary">£{{ w.net_amount }}</td>
+              <td>{% if w.status == 'finalised' %}<span class="badge bg-success-lt text-success">Finalised</span>
+                  {% else %}<span class="badge bg-warning-lt text-warning">Draft</span>{% endif %}</td>
+              <td><a href="{% url 'fleet:wage_detail' pk=w.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-eye"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9" class="text-center text-muted py-4">No wage records.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Leave -->
+      <div class="tab-pane" id="tab-leave">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="mb-0">Leave Requests</h4>
+          <a href="{% url 'fleet:leave_add_driver' driver_pk=driver.pk %}" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>Record Leave</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover">
+            <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Paid</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for leave in leave_requests %}
+            <tr>
+              <td>{{ leave.get_leave_type_display }}</td>
+              <td>{{ leave.start_date|date:"d M Y" }}</td>
+              <td>{{ leave.end_date|date:"d M Y" }}</td>
+              <td class="text-center">{{ leave.days }}</td>
+              <td>{% if leave.is_paid %}<span class="badge bg-success-lt text-success">Paid</span>{% else %}<span class="badge bg-secondary">Unpaid</span>{% endif %}</td>
+              <td>
+                {% if leave.status == 'approved' %}<span class="badge bg-success-lt text-success">Approved</span>
+                {% elif leave.status == 'pending' %}<span class="badge bg-warning-lt text-warning">Pending</span>
+                {% elif leave.status == 'rejected' %}<span class="badge bg-danger-lt text-danger">Rejected</span>
+                {% else %}<span class="badge bg-secondary">{{ leave.get_status_display }}</span>{% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No leave records.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Fines -->
+      <div class="tab-pane" id="tab-fines">
+        <h4 class="mb-3">Fines Charged to Driver</h4>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover">
+            <thead><tr><th>Type</th><th>Date</th><th>Amount</th><th>Status</th><th>Deduction Method</th></tr></thead>
+            <tbody>
+            {% for fine in fines %}
+            <tr>
+              <td>{{ fine.get_fine_type_display }}</td>
+              <td>{{ fine.incident_date|date:"d M Y" }}</td>
+              <td class="fw-bold">£{{ fine.amount }}</td>
+              <td>{% if fine.status == 'paid' %}<span class="badge bg-success-lt text-success">Paid</span>
+                  {% else %}<span class="badge bg-danger">{{ fine.get_status_display }}</span>{% endif %}</td>
+              <td class="text-muted">{{ fine.get_deduction_type_display|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No fines charged to this driver.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Contracts -->
+      <div class="tab-pane" id="tab-contracts">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="mb-0">Contracts</h4>
+          <a href="{% url 'fleet:contract_add' %}" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>Add Contract</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover">
+            <thead><tr><th>Title</th><th>Start</th><th>End</th><th>Status</th><th>File</th></tr></thead>
+            <tbody>
+            {% for c in contracts %}
+            <tr>
+              <td class="fw-medium">{{ c.title }}</td>
+              <td>{{ c.start_date|date:"d M Y" }}</td>
+              <td>{{ c.end_date|date:"d M Y"|default:"—" }}</td>
+              <td>
+                {% with s=c.alert_status %}
+                {% if s == 'overdue' %}<span class="badge bg-danger">❗ Expired</span>
+                {% elif s != 'ok' %}<span class="badge bg-warning text-dark">Expiring</span>
+                {% else %}<span class="badge bg-success-lt text-success">{{ c.get_status_display }}</span>{% endif %}
+                {% endwith %}
+              </td>
+              <td>{% if c.file %}<a href="{{ c.file.url }}" target="_blank" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-paperclip me-1"></i>View</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No contracts.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Vehicle Assignments -->
+      <div class="tab-pane" id="tab-vehicles">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="mb-0">Vehicle Assignments</h4>
+          <a href="{% url 'fleet:driver_assign_vehicle' driver_pk=driver.pk %}" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>Assign Vehicle</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover">
+            <thead><tr><th>Vehicle</th><th>From</th><th>To</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for asgn in assignments %}
+            <tr>
+              <td>
+                <a href="{% url 'fleet:vehicle_detail' pk=asgn.vehicle.pk %}" class="d-flex align-items-center gap-2 text-body">
+                  <span class="reg-plate" style="font-size:.75rem;padding:1px 5px">{{ asgn.vehicle.registration }}</span>
+                  <span class="text-muted small">{{ asgn.vehicle.name }}</span>
+                </a>
+              </td>
+              <td>{{ asgn.assigned_date|date:"d M Y" }}</td>
+              <td class="text-muted">{{ asgn.end_date|date:"d M Y"|default:"—" }}</td>
+              <td>{% if asgn.is_current %}<span class="badge bg-success-lt text-success">Current</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No assignments.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{% endblock %}

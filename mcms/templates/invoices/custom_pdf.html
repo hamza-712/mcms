@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 10pt;
+    color: #1a1a1a;
+    background: #fff;
+    line-height: 1.6;
+  }
+
+  .page {
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 18mm 18mm 14mm;
+    min-height: 297mm;
+    position: relative;
+  }
+
+  /* ── TOP HEADER ───────────────────────────────────── */
+  .top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10pt;
+  }
+
+  .logo-img {
+    max-height: 64pt;
+    max-width: 160pt;
+    object-fit: contain;
+  }
+
+  .logo-placeholder { width: 10pt; }
+
+  .invoice-word {
+    font-size: 34pt;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 3pt;
+    text-transform: uppercase;
+    line-height: 1;
+  }
+
+  /* ── DIVIDERS ─────────────────────────────────────── */
+  .rule-black { border: none; border-top: 1.5pt solid #1a1a1a; margin: 0; }
+  .rule-gold  { border: none; border-top: 1.5pt solid #c8a84c; margin: 0; }
+
+  /* ── META ROW (invoice info + bill-to) ───────────── */
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 18pt 0 22pt;
+  }
+
+  .inv-info { font-size: 9.5pt; color: #333; line-height: 1.7; }
+  .inv-info .accent-bar {
+    width: 26pt; height: 2.5pt;
+    background: #1a1a1a;
+    margin-top: 10pt;
+  }
+
+  .bill-to-block { text-align: right; max-width: 210pt; }
+  .bt-label { font-size: 8.5pt; color: #666; margin-bottom: 3pt; }
+  .bt-name  {
+    font-size: 16pt; font-weight: 900;
+    color: #1a1a1a; line-height: 1.2;
+    margin-bottom: 5pt;
+    text-transform: uppercase;
+  }
+  .bt-sub { font-size: 8.5pt; color: #555; line-height: 1.65; }
+
+  /* ── DESCRIPTION ──────────────────────────────────── */
+  .description-row {
+    font-size: 9pt;
+    color: #555;
+    font-style: italic;
+    padding-bottom: 10pt;
+  }
+
+  /* ── ITEMS TABLE ──────────────────────────────────── */
+  .items-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .items-table thead tr {
+    border-top: 1.5pt solid #c8a84c;
+    border-bottom: 1.5pt solid #c8a84c;
+  }
+
+  .items-table thead th {
+    padding: 9pt 8pt;
+    font-size: 8.5pt;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .6pt;
+    color: #1a1a1a;
+    background: transparent;
+  }
+
+  .items-table thead th:first-child { text-align: left; }
+  .items-table thead th:nth-child(2),
+  .items-table thead th:nth-child(3),
+  .items-table thead th:last-child { text-align: right; }
+
+  .items-table tbody td {
+    padding: 8pt 8pt;
+    font-size: 9pt;
+    color: #333;
+    border-bottom: 0.5pt solid #f0f0f0;
+    vertical-align: top;
+  }
+  .items-table tbody td:first-child { text-align: left; }
+  .items-table tbody td:nth-child(2),
+  .items-table tbody td:nth-child(3),
+  .items-table tbody td:last-child { text-align: right; }
+  .items-table tbody td:last-child { font-weight: 700; }
+
+  /* ── BOTTOM SECTION ───────────────────────────────── */
+  .bottom-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-top: 16pt;
+  }
+
+  /* Payment method left */
+  .payment-block { font-size: 9pt; color: #333; max-width: 175pt; line-height: 1.7; }
+  .pmt-label { font-weight: 900; font-size: 9.5pt; margin-bottom: 4pt; }
+
+  /* Totals right */
+  .totals-block { min-width: 150pt; }
+
+  .totals-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 30pt;
+    font-size: 9.5pt;
+    padding: 3pt 0;
+  }
+  .totals-line .tl { color: #555; }
+  .totals-line .tv { font-weight: 500; }
+
+  .totals-divider { border: none; border-top: 1pt solid #1a1a1a; margin: 6pt 0; }
+
+  .totals-grand {
+    display: flex;
+    justify-content: space-between;
+    gap: 30pt;
+    font-size: 11pt;
+    font-weight: 900;
+    padding: 2pt 0;
+    color: #1a1a1a;
+  }
+
+  /* ── THANK YOU ────────────────────────────────────── */
+  .thank-you {
+    text-align: center;
+    font-size: 11.5pt;
+    font-weight: 900;
+    color: #1a1a1a;
+    padding: 26pt 0 18pt;
+  }
+
+  /* ── FOOTER ───────────────────────────────────────── */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .contact-block { font-size: 8.5pt; color: #333; line-height: 1.7; }
+  .contact-label { font-weight: 900; font-size: 9.5pt; margin-bottom: 5pt; }
+
+  .footer-img {
+    max-height: 130pt;
+    max-width: 200pt;
+    object-fit: contain;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOP HEADER: logo left, INVOICE right -->
+  <div class="top-header">
+    {% if logo_src %}
+    <img class="logo-img" src="{{ logo_src }}" alt="Logo">
+    {% else %}
+    <div class="logo-placeholder"></div>
+    {% endif %}
+    <div class="invoice-word">Invoice</div>
+  </div>
+
+  <hr class="rule-black">
+
+  <!-- META ROW -->
+  <div class="meta-row">
+    <div class="inv-info">
+      <div>Invoice No : {{ invoice.invoice_number }}</div>
+      <div>Date : {{ invoice.invoice_date|date:"F j, Y" }}</div>
+      {% if invoice.due_date_enabled and invoice.due_date %}
+      <div>Due : {{ invoice.due_date|date:"F j, Y" }}</div>
+      {% endif %}
+      <div class="accent-bar"></div>
+    </div>
+    <div class="bill-to-block">
+      <div class="bt-label">Invoice to :</div>
+      <div class="bt-name">{{ invoice.to_company_name }}</div>
+      <div class="bt-sub">{{ invoice.get_to_company_type_display }}</div>
+      {% if invoice.to_address %}
+      <div class="bt-sub" style="white-space:pre-line">{{ invoice.to_address }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if invoice.description %}
+  <div class="description-row">{{ invoice.description }}</div>
+  {% endif %}
+
+  <!-- ITEMS TABLE with gold borders -->
+  <hr class="rule-gold">
+  <table class="items-table">
+    <thead>
+      <tr>
+        <th style="width:47%">Service</th>
+        <th style="width:19%">Price</th>
+        <th style="width:11%">Qty</th>
+        <th style="width:23%">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in invoice.items.all %}
+      <tr>
+        <td>{{ item.description }}</td>
+        <td>£{{ item.unit_price|floatformat:2 }}</td>
+        <td>{{ item.quantity|floatformat:"-2" }}</td>
+        <td>£{{ item.line_total|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <hr class="rule-gold">
+
+  <!-- BOTTOM: Payment Method left, Totals right -->
+  <div class="bottom-section">
+    <div class="payment-block">
+      <div class="pmt-label">Payment Method :</div>
+      {% if invoice.from_account_no %}
+      <div>Bank Name: {{ invoice.from_company_name }}</div>
+      <div>Account No : {{ invoice.from_account_no }}</div>
+      {% if invoice.from_sort_code %}<div>Sort Code : {{ invoice.from_sort_code }}</div>{% endif %}
+      {% else %}
+      <div>{{ invoice.from_company_name }}</div>
+      <div>{{ invoice.get_from_company_type_display }}</div>
+      {% endif %}
+    </div>
+    <div class="totals-block">
+      <div class="totals-line">
+        <span class="tl">Sub-total :</span>
+        <span class="tv">£{{ invoice.subtotal|floatformat:2 }}</span>
+      </div>
+      <div class="totals-line">
+        <span class="tl">Tax ({{ invoice.vat_rate }}%) :</span>
+        <span class="tv">£{{ invoice.vat_amount|floatformat:2 }}</span>
+      </div>
+      <hr class="totals-divider">
+      <div class="totals-grand">
+        <span>Total :</span>
+        <span>£{{ invoice.grand_total|floatformat:2 }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- THANK YOU -->
+  <div class="thank-you">Thank you for your business!</div>
+
+  <!-- FOOTER: Contact Us left, decorative image right -->
+  <div class="footer">
+    <div class="contact-block">
+      <div class="contact-label">Contact Us</div>
+      {% if invoice.from_address %}
+      <div style="white-space:pre-line">{{ invoice.from_address }}</div>
+      {% endif %}
+      {% if invoice.from_account_no %}
+      <div style="margin-top:3pt">A/C: {{ invoice.from_account_no }}</div>
+      {% endif %}
+    </div>
+    {% if footer_src %}
+    <img class="footer-img" src="{{ footer_src }}" alt="">
+    {% endif %}
+  </div>
+
+</div>
+</body>
+</html>

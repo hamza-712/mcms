@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Wage Record — {{ record.driver.full_name }}{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1"><a href="{% url 'fleet:wage_list' %}">Wages</a> / {{ record.driver.full_name }}</div>
+      <h2 class="page-title">Wage Record — {{ record.driver.full_name }}</h2>
+      <div class="text-muted mt-1">{{ record.period_start|date:"d M Y" }} to {{ record.period_end|date:"d M Y" }}</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:driver_detail' pk=record.driver.pk %}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left me-1"></i>Back to Driver
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- Breakdown -->
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-calculator me-2 text-blue"></i>Pay Breakdown</h3></div>
+      <div class="card-body">
+        <dl class="row g-2">
+          <dt class="col-6 text-muted">Rate Type</dt>
+          <dd class="col-6">{{ record.get_rate_type_display }}</dd>
+          <dt class="col-6 text-muted">Daily Rate</dt>
+          <dd class="col-6">£{{ record.daily_rate }}</dd>
+          <dt class="col-6 text-muted">Days as Driver</dt>
+          <dd class="col-6 fw-medium">{{ record.days_as_driver }}</dd>
+          <dt class="col-6 text-muted">Days as Sideman</dt>
+          <dd class="col-6">{{ record.days_as_sideman }}</dd>
+          {% if record.bonus %}
+          <dt class="col-6 text-muted">Bonus</dt>
+          <dd class="col-6 text-success">+£{{ record.bonus }}</dd>
+          {% endif %}
+          <dt class="col-6 fw-bold">Gross Amount</dt>
+          <dd class="col-6 fw-bold">£{{ record.gross_amount }}</dd>
+        </dl>
+        <hr>
+        <dl class="row g-2">
+          {% if record.fine_deductions %}
+          <dt class="col-6 text-muted">Fine Deductions</dt>
+          <dd class="col-6 text-danger">–£{{ record.fine_deductions }}</dd>
+          {% endif %}
+          {% if record.advance_deductions %}
+          <dt class="col-6 text-muted">Advance Deductions</dt>
+          <dd class="col-6 text-danger">–£{{ record.advance_deductions }}</dd>
+          {% endif %}
+          {% if record.other_deductions %}
+          <dt class="col-6 text-muted">Other Deductions{% if record.other_deductions_note %} <small class="text-muted">({{ record.other_deductions_note }})</small>{% endif %}</dt>
+          <dd class="col-6 text-danger">–£{{ record.other_deductions }}</dd>
+          {% endif %}
+        </dl>
+        <hr>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <div class="fw-bold text-muted">Net Payable</div>
+          <div class="wage-net">£{{ record.net_amount }}</div>
+        </div>
+        <div class="mt-3">
+          {% if record.status == 'finalised' %}<span class="badge bg-success">Finalised</span>
+          {% else %}<span class="badge bg-warning text-dark">Draft</span>{% endif %}
+        </div>
+        {% if record.notes %}
+        <hr>
+        <div class="text-muted small">Notes</div>
+        <div class="mt-1">{{ record.notes }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Fine Deductions -->
+  <div class="col-lg-7">
+    {% if linked_fines %}
+    <div class="card">
+      <div class="card-header"><h3 class="card-title"><i class="ti ti-receipt-tax me-2 text-danger"></i>Fine Deductions in This Period</h3></div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead><tr><th>Type</th><th>Reference</th><th>Date</th><th>Amount</th><th>Deduction</th></tr></thead>
+          <tbody>
+          {% for fine in linked_fines %}
+          <tr>
+            <td>{{ fine.get_fine_type_display }}</td>
+            <td class="text-muted small">{{ fine.reference_number|default:"—" }}</td>
+            <td>{{ fine.incident_date|date:"d M Y" }}</td>
+            <td class="fw-bold text-danger">£{{ fine.amount }}</td>
+            <td class="text-muted">{{ fine.get_deduction_type_display }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="card">
+      <div class="card-body text-center py-5 text-muted">
+        <i class="ti ti-circle-check text-success" style="font-size:2rem"></i>
+        <p class="mt-2 mb-0">No fine deductions in this period.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

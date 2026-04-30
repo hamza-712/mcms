@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} — Invoices{% endblock %}
+{% block content %}
+
+<style>
+  /* ── Section card headers ─────────────────────────────── */
+  .ci-card-header {
+    padding: 12px 18px;
+    border-radius: 8px 8px 0 0;
+    color: #fff;
+    font-weight: 600;
+    font-size: .9rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ci-header-blue   { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
+  .ci-header-green  { background: linear-gradient(135deg, #22c55e, #16a34a); }
+  .ci-header-teal   { background: linear-gradient(135deg, #14b8a6, #0d9488); }
+  .ci-header-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+  .ci-header-orange { background: linear-gradient(135deg, #f97316, #ea580c); }
+  .ci-header-slate  { background: linear-gradient(135deg, #475569, #334155); }
+
+  /* Card hover lift */
+  .ci-card { transition: box-shadow .2s, transform .2s; }
+  .ci-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,.1); transform: translateY(-1px); }
+
+  /* ── Line items table ─────────────────────────────────── */
+  #items-body tr.item-row { transition: background .15s; }
+  #items-body tr.item-row:hover { background: #f0f9ff; }
+
+  .ci-qty, .ci-price { text-align: right; }
+
+  /* ── Live totals animation ──────────────────────────── */
+  .totals-pulse { animation: tpulse .25s ease; }
+  @keyframes tpulse { 0%{opacity:.4} 100%{opacity:1} }
+
+  /* ── Grand total box ─────────────────────────────────── */
+  #grand-display {
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    color: #fff !important;
+    border-radius: 6px;
+    padding: 4px 12px !important;
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+  }
+
+  /* ── VAT display ─────────────────────────────────────── */
+  #vat-display { color: #f97316; font-weight: 600; }
+  #subtotal-display { color: #475569; font-weight: 600; }
+
+  /* ── Status select color ─────────────────────────────── */
+  select#id_status option[value="paid"]   { background: #dcfce7; }
+  select#id_status option[value="sent"]   { background: #dbeafe; }
+  select#id_status option[value="overdue"]{ background: #fee2e2; }
+
+  /* ── Remove row btn ─────────────────────────────────── */
+  .remove-row { transition: color .15s, transform .15s; }
+  .remove-row:hover { color: #ef4444 !important; transform: scale(1.2); }
+</style>
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1">
+        <a href="{% url 'invoices:custom_list' %}">Custom Invoices</a> / {{ title }}
+      </div>
+      <h2 class="page-title">{{ title }}</h2>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'invoices:custom_list' %}" class="btn btn-outline-secondary"><i class="ti ti-arrow-left me-1"></i>Back</a>
+    </div>
+  </div>
+</div>
+
+<form method="post" id="custom-invoice-form">
+{% csrf_token %}
+{{ formset.management_form }}
+
+<!-- Header Row -->
+<div class="row row-cards mb-4">
+
+  <!-- Invoice Details -->
+  <div class="col-md-4">
+    <div class="card ci-card h-100" style="border-top: 3px solid #0ea5e9;">
+      <div class="ci-card-header ci-header-blue">
+        <i class="ti ti-file-invoice"></i> Invoice Details
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label required fw-medium">Invoice Date</label>
+          {{ form.invoice_date }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Status</label>
+          {{ form.status }}
+        </div>
+        <div class="mb-2">
+          <label class="form-check">
+            {{ form.due_date_enabled }}
+            <span class="form-check-label">Enable Due Date</span>
+          </label>
+        </div>
+        <div id="due-date-wrapper" class="mb-3" {% if not form.instance.due_date_enabled %}style="display:none"{% endif %}>
+          <label class="form-label fw-medium">Due Date</label>
+          {{ form.due_date }}
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">VAT Rate (%)</label>
+          <div class="input-group">
+            {{ form.vat_rate }}
+            <span class="input-group-text bg-orange-lt text-orange fw-bold">%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FROM -->
+  <div class="col-md-4">
+    <div class="card ci-card h-100" style="border-top: 3px solid #22c55e;">
+      <div class="ci-card-header ci-header-green">
+        <i class="ti ti-building"></i> From (Sender)
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label required fw-medium">Company / Name</label>
+          {{ form.from_company_name }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Company Type</label>
+          {{ form.from_company_type }}
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-7">
+            <label class="form-label fw-medium">Account No.</label>
+            {{ form.from_account_no }}
+          </div>
+          <div class="col-5">
+            <label class="form-label fw-medium">Sort Code</label>
+            {{ form.from_sort_code }}
+          </div>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Address</label>
+          {{ form.from_address }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TO -->
+  <div class="col-md-4">
+    <div class="card ci-card h-100" style="border-top: 3px solid #14b8a6;">
+      <div class="ci-card-header ci-header-teal">
+        <i class="ti ti-user"></i> To (Recipient)
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label required fw-medium">Company / Name</label>
+          {{ form.to_company_name }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-medium">Company Type</label>
+          {{ form.to_company_type }}
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-medium">Address</label>
+          {{ form.to_address }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Description -->
+<div class="card ci-card mb-4" style="border-top: 3px solid #8b5cf6;">
+  <div class="ci-card-header ci-header-purple">
+    <i class="ti ti-align-left"></i> Description / Reference
+  </div>
+  <div class="card-body">
+    {{ form.description }}
+  </div>
+</div>
+
+<!-- Line Items -->
+<div class="card ci-card mb-4" style="border-top: 3px solid #0ea5e9;">
+  <div class="ci-card-header ci-header-blue" style="border-radius:8px 8px 0 0">
+    <i class="ti ti-list"></i> Line Items
+    <span class="ms-auto badge" style="background:rgba(255,255,255,.25);font-size:.72rem" id="item-count-badge">0 items</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter mb-0" id="items-table">
+      <thead style="background:#f0f9ff; border-bottom: 2px solid #bae6fd;">
+        <tr>
+          <th style="width:50%;color:#0369a1;padding:10px 14px">Description</th>
+          <th style="width:12%;color:#0369a1;text-align:center">Qty</th>
+          <th style="width:18%;color:#0369a1;text-align:right">Unit Price (£)</th>
+          <th style="width:15%;color:#0369a1;text-align:right">Line Total</th>
+          <th style="width:40px"></th>
+        </tr>
+      </thead>
+      <tbody id="items-body">
+        {% for item_form in formset %}
+        <tr class="item-row {% if item_form.instance.pk %}existing{% endif %}">
+          {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
+          {% if item_form.DELETE %}
+          <td style="display:none">{{ item_form.DELETE }}</td>
+          {% endif %}
+          <td style="padding:8px 14px">{{ item_form.description }}</td>
+          <td style="padding:8px 8px">{{ item_form.quantity }}</td>
+          <td style="padding:8px 8px">{{ item_form.unit_price }}</td>
+          <td class="text-end fw-bold line-total" style="padding:8px 14px;color:#0ea5e9">
+            {% if item_form.instance.pk %}£{{ item_form.instance.line_total }}{% endif %}
+          </td>
+          <td style="padding:8px 6px">
+            <button type="button" class="btn btn-sm btn-ghost-secondary remove-row"><i class="ti ti-trash"></i></button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5" style="padding:10px 14px">
+            <button type="button" id="add-item" class="btn btn-sm btn-outline-primary">
+              <i class="ti ti-plus me-1"></i>Add Line Item
+            </button>
+          </td>
+        </tr>
+        <!-- Subtotal -->
+        <tr style="background:#f8fafc">
+          <td colspan="3" class="text-end fw-medium" style="color:#64748b;padding:8px 14px">Subtotal</td>
+          <td class="text-end" id="subtotal-display" style="padding:8px 14px">£0.00</td>
+          <td></td>
+        </tr>
+        <!-- VAT -->
+        <tr>
+          <td colspan="3" class="text-end fw-medium" style="color:#64748b;padding:8px 14px">VAT (<span id="vat-pct">20</span>%)</td>
+          <td class="text-end" id="vat-display" style="padding:8px 14px">£0.00</td>
+          <td></td>
+        </tr>
+        <!-- Grand Total -->
+        <tr style="background: linear-gradient(90deg,#f0f9ff,#e0f2fe);">
+          <td colspan="3" class="text-end fw-bold" style="font-size:1.05rem;padding:12px 14px;color:#0369a1">Grand Total</td>
+          <td class="text-end" style="padding:10px 14px"><span id="grand-display">£0.00</span></td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<!-- Notes -->
+<div class="card ci-card mb-4" style="border-top: 3px solid #f97316;">
+  <div class="ci-card-header ci-header-orange">
+    <i class="ti ti-notes"></i> Payment Terms / Notes
+  </div>
+  <div class="card-body">{{ form.notes }}</div>
+</div>
+
+<!-- Actions -->
+<div class="d-flex gap-2 mb-4 flex-wrap">
+  <button type="submit" class="btn btn-primary btn-lg px-4">
+    <i class="ti ti-device-floppy me-1"></i>Save Invoice
+  </button>
+  {% if invoice %}
+  <a href="{% url 'invoices:custom_pdf' pk=invoice.pk %}" class="btn btn-danger btn-lg" target="_blank">
+    <i class="ti ti-file-type-pdf me-1"></i>Export PDF
+  </a>
+  <a href="{% url 'invoices:custom_detail' pk=invoice.pk %}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+  {% else %}
+  <a href="{% url 'invoices:custom_list' %}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+  {% endif %}
+</div>
+
+</form>
+
+<script>
+// Toggle due date
+document.getElementById('id_due_date_enabled').addEventListener('change', function() {
+  document.getElementById('due-date-wrapper').style.display = this.checked ? 'block' : 'none';
+});
+
+// Live totals
+function recalc() {
+  var vatPct = parseFloat(document.getElementById('id_vat_rate').value) || 0;
+  var subtotal = 0;
+  var visibleRows = document.querySelectorAll('.item-row:not([style*="display:none"])');
+  visibleRows.forEach(function(row) {
+    var qty   = parseFloat(row.querySelector('.ci-qty')?.value)   || 0;
+    var price = parseFloat(row.querySelector('.ci-price')?.value) || 0;
+    var total = qty * price;
+    var cell = row.querySelector('.line-total');
+    if (cell) {
+      cell.textContent = '£' + total.toFixed(2);
+      cell.classList.add('totals-pulse');
+      setTimeout(function(){ cell.classList.remove('totals-pulse'); }, 250);
+    }
+    subtotal += total;
+  });
+
+  var vat   = subtotal * vatPct / 100;
+  var grand = subtotal + vat;
+
+  setTotalCell('subtotal-display', '£' + subtotal.toFixed(2));
+  setTotalCell('vat-display',      '£' + vat.toFixed(2));
+  setTotalCell('grand-display',    '£' + grand.toFixed(2));
+  document.getElementById('vat-pct').textContent = vatPct;
+
+  // Update item count badge
+  var count = visibleRows.length;
+  document.getElementById('item-count-badge').textContent = count + ' item' + (count !== 1 ? 's' : '');
+}
+
+function setTotalCell(id, val) {
+  var el = document.getElementById(id);
+  if (el) {
+    el.textContent = val;
+    el.classList.add('totals-pulse');
+    setTimeout(function(){ el.classList.remove('totals-pulse'); }, 250);
+  }
+}
+
+document.addEventListener('input', recalc);
+recalc();
+
+// Add item row
+var totalForms = document.getElementById('id_items-TOTAL_FORMS');
+document.getElementById('add-item').addEventListener('click', function() {
+  var idx = parseInt(totalForms.value);
+  var tbody = document.getElementById('items-body');
+  var row = document.createElement('tr');
+  row.className = 'item-row';
+  row.style.animation = 'fadeIn .2s ease';
+  row.innerHTML =
+    '<td style="padding:8px 14px"><input type="text" name="items-' + idx + '-description" class="form-control ci-desc" placeholder="Item description"></td>' +
+    '<td style="padding:8px 8px"><input type="number" name="items-' + idx + '-quantity" class="form-control ci-qty" value="1" step="0.01" min="0"></td>' +
+    '<td style="padding:8px 8px"><input type="number" name="items-' + idx + '-unit_price" class="form-control ci-price" value="0.00" step="0.01" min="0"></td>' +
+    '<td class="text-end fw-bold line-total" style="padding:8px 14px;color:#0ea5e9">£0.00</td>' +
+    '<td style="padding:8px 6px"><button type="button" class="btn btn-sm btn-ghost-secondary remove-row"><i class="ti ti-trash"></i></button></td>';
+  tbody.appendChild(row);
+  totalForms.value = idx + 1;
+  attachRemove(row);
+  recalc();
+  row.querySelector('input').focus();
+});
+
+function attachRemove(row) {
+  row.querySelector('.remove-row').addEventListener('click', function() {
+    var del = row.querySelector('input[name$="-DELETE"]');
+    if (del) { del.checked = true; row.style.display = 'none'; }
+    else { row.style.opacity = '0'; setTimeout(function(){ row.remove(); recalc(); }, 180); return; }
+    recalc();
+  });
+}
+document.querySelectorAll('.remove-row').forEach(function(btn) { attachRemove(btn.closest('tr')); });
+recalc();
+</script>
+{% endblock %}

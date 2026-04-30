@@ -1,0 +1,75 @@
+{% extends 'base_portal.html' %}
+{% block title %}Track Order — Meezan Logistics{% endblock %}
+
+{% block content %}
+<div class="p-card">
+    <div class="p-card-header"><span>&#128205;</span> Track Your Order</div>
+    <div class="p-card-body">
+        <form method="get" style="display:flex;gap:10px;align-items:flex-end;margin-bottom:20px;">
+            <div class="bf-field" style="flex:1;">
+                <label>Invoice / Booking Number</label>
+                <input type="text" name="ref" value="{{ ref }}" placeholder="Enter invoice number e.g. 1117 or booking BK-23"
+                    style="padding:10px;border:1px solid #b8d4e8;border-radius:5px;font-size:14px;width:100%;">
+            </div>
+            <button type="submit" class="btn btn-primary" style="padding:10px 20px;white-space:nowrap;">&#128269; Track</button>
+        </form>
+
+        {% if searched %}
+            {% if invoice %}
+            <div class="track-result">
+                <div class="track-status-bar">
+                    <div>
+                        <div class="track-status-label">Invoice No.</div>
+                        <div class="track-status-value">INV-{{ invoice.invoice_number }}</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="track-status-label">Status</div>
+                        <div class="track-status-value" style="font-size:16px;">{{ invoice.get_status_display }}</div>
+                    </div>
+                </div>
+                <div class="p-card" style="margin-top:12px;">
+                    <div class="p-card-body" style="padding:12px 16px;">
+                        <div class="track-detail-row"><span class="track-detail-label">Date</span><span>{{ invoice.invoice_date|date:"d/m/Y" }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Parcel By</span><span>{{ invoice.parcel_by }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Destination</span><span>{{ invoice.destination }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Consignee</span><span>{{ invoice.consignee.name }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Total Weight</span><span>{{ invoice.total_kgs|floatformat:2 }} kg</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Total Amount</span><span>£{{ invoice.total_amount|floatformat:2 }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Payment</span>
+                            <span>{% if invoice.paid_by == 'NOT_PAID' %}<span style="color:#e74c3c;font-weight:bold;">Not Paid</span>{% else %}{{ invoice.get_paid_by_display }}{% endif %}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% elif booking %}
+            <div class="track-result">
+                <div class="track-status-bar">
+                    <div>
+                        <div class="track-status-label">Booking Ref</div>
+                        <div class="track-status-value">BK-{{ booking.id }}</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="track-status-label">Status</div>
+                        <div class="track-status-value" style="font-size:16px;">{{ booking.get_status_display }}</div>
+                    </div>
+                </div>
+                <div class="p-card" style="margin-top:12px;">
+                    <div class="p-card-body" style="padding:12px 16px;">
+                        <div class="track-detail-row"><span class="track-detail-label">Submitted</span><span>{{ booking.created_at|date:"d/m/Y H:i" }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Receiver</span><span>{{ booking.receiver_name }}</span></div>
+                        <div class="track-detail-row"><span class="track-detail-label">Items</span><span>{{ booking.item_types }}</span></div>
+                        {% if booking.staff_notes %}
+                        <div class="track-detail-row"><span class="track-detail-label">Notes</span><span>{{ booking.staff_notes }}</span></div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning" style="margin-top:4px;">
+                No order found for <strong>"{{ ref }}"</strong>. Please check the reference number and try again.
+            </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+/media
+/staticfiles
+
+# Environment — keep only the example template
+.env
+.env.local
+.env.development
+.env.production
+.env.*.local
+
+# Business data files (contain real company data)
+*.xlsx
+*.xls
+*.docx
+*.doc
+*.pdf
+sample.pdf
+
+# Temporary / dev notes
+temporarylogs.txt
+plan.txt
+extract_spec.py
+
+# Claude AI session and memory files
+.claude/
+memory/
+
+# SSL certificates
+docker/ssl/
+
+# OS
+.DS_Store
+Thumbs.db
+.AppleDouble
+.LSOverride
+
+# IDE specific
+.devcontainer/
+
+# Logs
+logs/
+*.log
+
+# Node (if using Node.js for frontend)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Docker
+docker-compose.override.yml
+
+# Celery
+celerybeat-schedule
+
+# Generated files
+static/
+media/

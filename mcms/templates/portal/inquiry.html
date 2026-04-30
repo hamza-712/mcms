@@ -1,0 +1,63 @@
+{% extends 'base_portal.html' %}
+{% block title %}Inquiry / Complaint — Meezan Logistics{% endblock %}
+
+{% block content %}
+<div class="p-card">
+    <div class="p-card-header"><span>&#128172;</span> Inquiry &amp; Complaint Form</div>
+    <div class="p-card-body">
+    {% if submitted %}
+    <div class="inq-submitted">
+        <div style="font-size:48px;">&#128139;</div>
+        <h3>Message Received!</h3>
+        <p>Thank you for contacting us. Our team will respond within 24–48 hours.</p>
+        <a href="{% url 'core:portal_home' %}" class="btn btn-primary" style="margin-top:12px;">Back to Home</a>
+    </div>
+    {% else %}
+    <form method="post">
+    {% csrf_token %}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div class="bf-field">
+            <label>Your Name</label>
+            <input type="text" name="name" value="{{ request.user.get_full_name|default:'' }}" placeholder="Full name" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;">
+        </div>
+        <div class="bf-field">
+            <label>Email</label>
+            <input type="email" name="email" value="{{ request.user.email }}" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;">
+        </div>
+        <div class="bf-field">
+            <label>Phone</label>
+            <input type="text" name="phone" placeholder="Contact number" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;">
+        </div>
+        <div class="bf-field">
+            <label>Type</label>
+            <select name="category" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;">
+                <option value="INQUIRY">General Inquiry</option>
+                <option value="COMPLAINT">Complaint</option>
+                <option value="OTHER">Other</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="bf-field" style="margin-bottom:12px;">
+        <label>Invoice / Order Reference (if applicable)</label>
+        <input type="text" name="reference_no" placeholder="e.g. 1117 or BK-23" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;">
+    </div>
+    <div class="bf-field" style="margin-bottom:12px;">
+        <label>Subject *</label>
+        <input type="text" name="subject" required placeholder="Brief subject" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;">
+    </div>
+    <div class="bf-field" style="margin-bottom:16px;">
+        <label>Message *</label>
+        <textarea name="message" rows="5" required placeholder="Please describe your inquiry or complaint in detail…" style="padding:8px 10px;border:1px solid #b8d4e8;border-radius:5px;font-size:13px;width:100%;"></textarea>
+    </div>
+
+    <div style="display:flex;gap:12px;">
+        <button type="submit" class="btn btn-primary" style="padding:10px 24px;font-size:14px;">&#128172; Submit</button>
+        <a href="{% url 'core:portal_home' %}" class="btn btn-secondary">Cancel</a>
+    </div>
+    </form>
+    {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% block title %}{{ invoice.invoice_number }} — Invoices{% endblock %}
+{% block content %}
+
+<style>
+  /* ── Page header actions ─────────────── */
+  .action-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ── Status pill ─────────────────────── */
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: 8px;
+    font-weight: 600; font-size: .9rem; margin-bottom: 20px;
+  }
+
+  /* ── Invoice card ────────────────────── */
+  #invoice-preview {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 20px rgba(0,0,0,.07);
+    border: 1px solid #e2e8f0;
+  }
+
+  /* ── Top accent bar ──────────────────── */
+  .inv-accent { height: 5px; background: linear-gradient(90deg, #0ea5e9 0%, #22c55e 50%, #8b5cf6 100%); }
+
+  /* ── Header section ──────────────────── */
+  .inv-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 28px 32px 20px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #fff;
+  }
+  .inv-title-word { font-size: 2rem; font-weight: 800; color: #0ea5e9; letter-spacing: -1px; line-height: 1; }
+  .inv-num { font-size: .8rem; color: #94a3b8; margin-top: 4px; }
+  .inv-from-name { font-size: 1rem; font-weight: 700; color: #1e293b; text-align: right; }
+  .inv-from-sub  { font-size: .78rem; color: #94a3b8; text-align: right; }
+
+  /* ── Two-col meta row ────────────────── */
+  .inv-meta { display: flex; gap: 0; border-bottom: 1px solid #f1f5f9; }
+
+  .bill-to-box {
+    flex: 1; padding: 18px 32px;
+    border-left: 4px solid #0ea5e9;
+    background: #f8fafc;
+  }
+  .bill-label { font-size: .65rem; text-transform: uppercase; letter-spacing: .1em; color: #94a3b8; font-weight: 700; margin-bottom: 6px; }
+  .bill-name  { font-size: .95rem; font-weight: 700; color: #1e293b; }
+  .bill-sub   { font-size: .8rem; color: #64748b; margin-top: 2px; white-space: pre-line; }
+
+  .inv-dates-box {
+    width: 200px; padding: 18px 20px;
+    background: #fff;
+    border-left: 1px solid #f1f5f9;
+  }
+  .date-pair { display: flex; justify-content: space-between; padding: 4px 0; font-size: .82rem; border-bottom: 1px solid #f8fafc; }
+  .date-pair:last-child { border-bottom: none; }
+  .date-k { color: #94a3b8; }
+  .date-v { font-weight: 700; color: #1e293b; }
+
+  /* ── Description ─────────────────────── */
+  .inv-desc { padding: 12px 32px; background: #f0fdf4; border-left: 4px solid #22c55e; font-size: .85rem; color: #475569; }
+
+  /* ── Items table ─────────────────────── */
+  .inv-items-table { width: 100%; border-collapse: collapse; }
+  .inv-items-table thead th {
+    background: #1e293b; color: #fff;
+    padding: 10px 14px; font-size: .75rem;
+    font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  }
+  .inv-items-table thead th:nth-child(2) { text-align: center; }
+  .inv-items-table thead th:nth-child(3),
+  .inv-items-table thead th:nth-child(4) { text-align: right; }
+  .inv-items-table tbody td { padding: 11px 14px; font-size: .88rem; border-bottom: 1px solid #f1f5f9; }
+  .inv-items-table tbody tr:nth-child(even) { background: #f8fafc; }
+  .inv-items-table tbody tr:hover { background: #f0f9ff; }
+  .inv-items-table tbody td:nth-child(2) { text-align: center; color: #64748b; }
+  .inv-items-table tbody td:nth-child(3) { text-align: right; color: #64748b; }
+  .inv-items-table tbody td:last-child   { text-align: right; font-weight: 700; color: #0369a1; }
+
+  /* ── Totals section ──────────────────── */
+  .inv-totals-wrap { display: flex; justify-content: flex-end; padding: 20px 32px; background: #fafbfc; }
+  .totals-inner { width: 240px; }
+  .totals-line { display: flex; justify-content: space-between; padding: 6px 0; font-size: .88rem; border-bottom: 1px dashed #e2e8f0; }
+  .totals-line:last-child { border-bottom: none; }
+  .totals-line .tl { color: #64748b; }
+  .totals-line .tv { font-weight: 600; }
+  .grand-total-box {
+    background: linear-gradient(135deg, #0f172a, #1e3a5f);
+    color: #fff; border-radius: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; margin-top: 10px;
+    font-size: 1.05rem; font-weight: 700;
+  }
+  .grand-total-box .gt-amt { font-size: 1.2rem; color: #38bdf8; }
+
+  /* ── Notes ───────────────────────────── */
+  .inv-notes { padding: 16px 32px; border-top: 1px solid #f1f5f9; font-size: .83rem; color: #64748b; }
+
+  /* ── Footer ──────────────────────────── */
+  .inv-footer { background: #f8fafc; border-top: 1px solid #f1f5f9; padding: 10px 32px; display: flex; justify-content: space-between; align-items: center; }
+  .inv-footer-text { font-size: .73rem; color: #94a3b8; }
+</style>
+
+<!-- Page header -->
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <div class="text-muted small mb-1">
+        <a href="{% url 'invoices:custom_list' %}">Custom Invoices</a> / {{ invoice.invoice_number }}
+      </div>
+      <h2 class="page-title mb-0">{{ invoice.invoice_number }}</h2>
+      <div class="text-muted small mt-1">{{ invoice.invoice_date|date:"d M Y" }} · {{ invoice.from_company_name }} → {{ invoice.to_company_name }}</div>
+    </div>
+    <div class="col-auto ms-auto d-print-none">
+      <div class="action-bar">
+        <a href="{% url 'invoices:custom_pdf' pk=invoice.pk %}" class="btn btn-danger" target="_blank">
+          <i class="ti ti-file-type-pdf me-1"></i>Export PDF
+        </a>
+        <a href="{% url 'invoices:custom_edit' pk=invoice.pk %}" class="btn btn-outline-secondary">
+          <i class="ti ti-pencil me-1"></i>Edit
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Status pill -->
+{% if invoice.status == 'paid' %}
+<div class="status-pill" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">
+  <i class="ti ti-circle-check"></i> Invoice Paid
+  <span class="ms-auto badge bg-success">PAID</span>
+</div>
+{% elif invoice.status == 'overdue' %}
+<div class="status-pill" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5">
+  <i class="ti ti-alert-triangle"></i> Overdue{% if invoice.due_date %} — due {{ invoice.due_date|date:"d M Y" }}{% endif %}
+  <span class="ms-auto badge bg-danger">OVERDUE</span>
+</div>
+{% elif invoice.status == 'sent' %}
+<div class="status-pill" style="background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd">
+  <i class="ti ti-send"></i> Invoice Sent
+  <span class="ms-auto badge bg-blue">SENT</span>
+</div>
+{% else %}
+<div class="status-pill" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1">
+  <i class="ti ti-edit"></i> Draft — not sent yet
+  <span class="ms-auto badge bg-secondary">DRAFT</span>
+</div>
+{% endif %}
+
+<!-- Invoice Card -->
+<div id="invoice-preview">
+
+  <div class="inv-accent"></div>
+
+  <!-- Header -->
+  <div class="inv-header">
+    <div>
+      <div class="inv-title-word">INVOICE</div>
+      <div class="inv-num">#{{ invoice.invoice_number }}</div>
+    </div>
+    <div>
+      <div class="inv-from-name">{{ invoice.from_company_name }}</div>
+      <div class="inv-from-sub">{{ invoice.get_from_company_type_display }}</div>
+      {% if invoice.from_address %}<div class="inv-from-sub" style="margin-top:4px">{{ invoice.from_address }}</div>{% endif %}
+      {% if invoice.from_account_no %}<div class="inv-from-sub" style="margin-top:3px">A/C: {{ invoice.from_account_no }}{% if invoice.from_sort_code %} · SC: {{ invoice.from_sort_code }}{% endif %}</div>{% endif %}
+    </div>
+  </div>
+
+  <!-- Bill To + Dates -->
+  <div class="inv-meta">
+    <div class="bill-to-box">
+      <div class="bill-label">Bill To</div>
+      <div class="bill-name">{{ invoice.to_company_name }}</div>
+      <div class="bill-sub">{{ invoice.get_to_company_type_display }}</div>
+      {% if invoice.to_address %}<div class="bill-sub">{{ invoice.to_address }}</div>{% endif %}
+    </div>
+    <div class="inv-dates-box">
+      <div class="bill-label">Details</div>
+      <div class="date-pair"><span class="date-k">Date</span><span class="date-v">{{ invoice.invoice_date|date:"d M Y" }}</span></div>
+      {% if invoice.due_date_enabled and invoice.due_date %}
+      <div class="date-pair"><span class="date-k">Due</span><span class="date-v {% if invoice.status == 'overdue' %}text-danger{% endif %}">{{ invoice.due_date|date:"d M Y" }}</span></div>
+      {% endif %}
+      <div class="date-pair"><span class="date-k">VAT</span><span class="date-v" style="color:#f97316">{{ invoice.vat_rate }}%</span></div>
+    </div>
+  </div>
+
+  <!-- Description -->
+  {% if invoice.description %}
+  <div class="inv-desc">{{ invoice.description }}</div>
+  {% endif %}
+
+  <!-- Items Table -->
+  <table class="inv-items-table">
+    <thead>
+      <tr>
+        <th style="width:52%">Description</th>
+        <th style="width:10%">Qty</th>
+        <th style="width:19%">Unit Price</th>
+        <th style="width:19%">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in invoice.items.all %}
+      <tr>
+        <td>{{ item.description }}</td>
+        <td class="text-center">{{ item.quantity|floatformat:"-2" }}</td>
+        <td class="text-end">£{{ item.unit_price|floatformat:2 }}</td>
+        <td class="text-end fw-bold">£{{ item.line_total|floatformat:2 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="text-center text-muted py-4">No items added.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- Totals -->
+  <div class="inv-totals-wrap">
+    <div class="totals-inner">
+      <div class="totals-line">
+        <span class="tl">Subtotal</span>
+        <span class="tv">£{{ invoice.subtotal|floatformat:2 }}</span>
+      </div>
+      <div class="totals-line">
+        <span class="tl">VAT ({{ invoice.vat_rate }}%)</span>
+        <span class="tv" style="color:#f97316">£{{ invoice.vat_amount|floatformat:2 }}</span>
+      </div>
+      <div class="grand-total-box">
+        <span>Grand Total</span>
+        <span class="gt-amt">£{{ invoice.grand_total|floatformat:2 }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  {% if invoice.notes %}
+  <div class="inv-notes">
+    <div class="bill-label">Payment Terms &amp; Notes</div>
+    <div style="white-space:pre-line;margin-top:4px">{{ invoice.notes }}</div>
+  </div>
+  {% endif %}
+
+  <!-- Footer -->
+  <div class="inv-footer">
+    <span class="inv-footer-text">Generated by MCMS · {{ invoice.invoice_number }} · {{ invoice.invoice_date|date:"d M Y" }}</span>
+    <span class="inv-footer-text">{{ invoice.get_status_display }}</span>
+  </div>
+
+</div>
+
+{% endblock %}

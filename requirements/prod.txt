@@ -1,0 +1,42 @@
+# Include base requirements
+-r base.txt
+
+# Production Server
+gunicorn==21.2.0
+whitenoise==6.6.0
+psycopg2-binary==2.9.9
+
+# Monitoring & Error Tracking
+sentry-sdk==1.41.0
+django-health-check==3.17.0
+
+# Production Database Backups
+pg8000==1.30.4
+
+# Email Service Providers
+django-anymail[sendgrid]==10.1
+
+# Security
+django-cors-headers==4.3.1
+
+# Caching & Session
+django-redis==5.4.0
+
+# Rate Limiting
+django-ratelimit==4.1.0
+
+# API Documentation
+drf-spectacular==0.27.1
+
+# PDF Generation for Reports
+WeasyPrint==60.1
+reportlab==4.0.9
+
+# Excel Export
+openpyxl==3.1.2
+
+# Cloudflare Integration (optional)
+cloudflare==1.13.0
+
+# Logging Aggregation
+python-json-logger==2.0.7

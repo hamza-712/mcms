@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Item Catalog — MCMS{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Item Catalog</h2>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'catalog:create' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Add Item
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Search -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <div class="input-icon flex-grow-1" style="max-width:320px">
+        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+        <input type="text" name="q" value="{{ q }}" placeholder="Search items…" class="form-control form-control-sm">
+      </div>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
+      {% if q %}<a href="{% url 'catalog:list' %}" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Item Name</th>
+          <th>Default Unit Price</th>
+          <th width="90"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in items %}
+      <tr>
+        <td class="text-muted">{{ forloop.counter }}</td>
+        <td class="fw-medium">{{ item.name }}</td>
+        <td>{% if item.default_unit_price %}<span class="fw-bold">£{{ item.default_unit_price }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{% url 'catalog:edit' item.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-pencil"></i></a>
+            <form method="post" action="{% url 'catalog:delete' item.pk %}" onsubmit="return confirm('Delete {{ item.name }}?')">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-ghost-danger"><i class="ti ti-trash"></i></button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="4" class="text-center text-muted py-5">
+          No items in catalog. <a href="{% url 'catalog:create' %}">Add the first one.</a>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

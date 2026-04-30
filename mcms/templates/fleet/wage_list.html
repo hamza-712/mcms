@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Wages — Fleet{% endblock %}
+{% block content %}
+
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col">
+      <h2 class="page-title">Wage Records</h2>
+      <div class="text-muted mt-1">Driver payroll history</div>
+    </div>
+    <div class="col-auto ms-auto">
+      <a href="{% url 'fleet:wage_add' %}" class="btn btn-primary">
+        <i class="ti ti-plus me-1"></i>Add Record
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="text-muted small">Driver:</label>
+      <select name="driver" class="form-select form-select-sm w-auto">
+        <option value="">All Drivers</option>
+        {% for d in drivers %}
+        <option value="{{ d.pk }}" {% if driver_filter == d.pk|stringformat:'s' %}selected{% endif %}>{{ d.full_name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+      {% if driver_filter %}<a href="?" class="btn btn-sm btn-ghost-secondary">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Driver</th>
+          <th>Period</th>
+          <th class="text-center">Driver Days</th>
+          <th class="text-center">Sideman Days</th>
+          <th>Rate</th>
+          <th>Gross</th>
+          <th>Deductions</th>
+          <th>Net</th>
+          <th>Status</th>
+          <th width="60"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in records %}
+      <tr>
+        <td>
+          <a href="{% url 'fleet:driver_detail' pk=r.driver.pk %}" class="d-flex align-items-center gap-2 text-body">
+            <span class="avatar avatar-xs bg-blue-lt text-blue">{{ r.driver.first_name|first|upper }}</span>
+            <span class="fw-medium">{{ r.driver.full_name }}</span>
+          </a>
+        </td>
+        <td class="text-muted small">{{ r.period_start|date:"d M" }} – {{ r.period_end|date:"d M Y" }}</td>
+        <td class="text-center">{{ r.days_as_driver }}</td>
+        <td class="text-center text-muted">{{ r.days_as_sideman }}</td>
+        <td class="text-muted small">£{{ r.daily_rate }}/day</td>
+        <td>£{{ r.gross_amount }}</td>
+        <td class="text-danger small">-£{{ r.fine_deductions|add:r.advance_deductions|add:r.other_deductions }}</td>
+        <td class="fw-bold text-primary">£{{ r.net_amount }}</td>
+        <td>
+          {% if r.status == 'finalised' %}<span class="badge bg-success-lt text-success">Finalised</span>
+          {% else %}<span class="badge bg-warning-lt text-warning">Draft</span>{% endif %}
+        </td>
+        <td><a href="{% url 'fleet:wage_detail' pk=r.pk %}" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-eye"></i></a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10" class="text-center text-muted py-5">No wage records.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

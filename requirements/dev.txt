@@ -1,0 +1,39 @@
+# Include base requirements
+-r base.txt
+
+# Development Tools
+django-debug-toolbar==4.3.0
+django-stubs==4.2.7
+djangorestframework-stubs==3.14.5
+ipython==8.21.0
+ipdb==0.13.13
+django-shell-plus==1.1.8
+
+# Testing
+pytest==7.4.4
+pytest-django==4.7.0
+pytest-cov==4.1.0
+factory-boy==3.3.0
+faker==22.6.0
+responses==0.25.0
+
+# Code Quality
+black==24.1.1
+flake8==7.0.0
+flake8-isort==6.1.1
+isort==5.13.2
+pylint==3.0.3
+mypy==1.8.0
+autopep8==2.0.4
+
+# Documentation
+Sphinx==7.2.6
+sphinx-rtd-theme==2.0.0
+
+# Performance
+django-silk==5.0.4
+locust==2.20.0
+
+# Development server
+django-livereload-server==0.4
+watchdog==3.0.0

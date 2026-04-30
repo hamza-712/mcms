@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+.kpi-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:1rem 1.2rem; }
+.kpi-value { font-size:1.6rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.kpi-label { font-size:.7rem; text-transform:uppercase; color:#6c757d; margin-bottom:2px; }
+.kpi-sub   { font-size:.73rem; color:#adb5bd; margin-top:2px; }
+.section-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; margin-bottom:1rem; }
+.section-card .sh { padding:.6rem 1rem; font-size:.82rem; font-weight:600; background:#f8f9fb; border-bottom:1px solid #e6e7e9; border-radius:8px 8px 0 0; }
+.tbl { font-size:.8rem; }
+.tbl thead th { font-size:.69rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; }
+.money { font-variant-numeric:tabular-nums; font-weight:600; }
+.text-green { color:#2fb344; }
+.text-red   { color:#d63939; }
+.profit-bar { height:10px; border-radius:5px; background:#e9ecef; overflow:hidden; }
+.profit-bar-fill { height:100%; border-radius:5px; background:#2fb344; }
+.cost-bar-fill   { height:100%; border-radius:5px; background:#d63939; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-xl py-3">
+
+  <div class="d-flex align-items-center mb-3 gap-3">
+    <h2 style="font-size:1.1rem;font-weight:700;margin:0">
+      <i class="ti ti-chart-bar me-1 text-blue"></i>{{ title }}
+    </h2>
+    <form method="get" class="d-flex align-items-center gap-2 ms-auto" style="font-size:.8rem;">
+      <input type="date" name="from" value="{{ date_from }}" class="form-control form-control-sm" style="width:140px">
+      <span class="text-muted">to</span>
+      <input type="date" name="to"   value="{{ date_to }}" class="form-control form-control-sm" style="width:140px">
+      <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+    </form>
+  </div>
+
+  <!-- Revenue / Costs / P&L KPIs -->
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value text-green">£{{ total_revenue|floatformat:0 }}</div>
+        <div class="kpi-sub">{{ revenue.job_count }} completed jobs</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Costs</div>
+        <div class="kpi-value text-red">£{{ total_costs|floatformat:0 }}</div>
+        <div class="kpi-sub">Van hire + wages + fuel + maintenance + fines</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Gross Profit / Loss</div>
+        <div class="kpi-value {% if gross_profit >= 0 %}text-green{% else %}text-red{% endif %}">
+          £{{ gross_profit|floatformat:0 }}
+        </div>
+        {% if total_revenue %}
+        <div class="kpi-sub">
+          {{ gross_profit|floatformat:0 }} / {{ total_revenue|floatformat:0 }} =
+          {% widthratio gross_profit total_revenue 100 %}%
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Van Hire Costs</div>
+        <div class="kpi-value">£{{ total_van_hire|floatformat:0 }}</div>
+        <div class="kpi-sub">Paid to clients for using their vans</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cost breakdown -->
+  <div class="row g-3 mb-3">
+    <div class="col-md-5">
+      <div class="section-card">
+        <div class="sh">Cost Breakdown</div>
+        <div class="p-3">
+          {% with total=total_costs %}
+          <div class="mb-2">
+            <div class="d-flex justify-content-between mb-1" style="font-size:.8rem;">
+              <span>Van Hire</span><span class="money">£{{ total_van_hire|floatformat:2 }}</span>
+            </div>
+            <div class="profit-bar">
+              {% if total %}<div class="cost-bar-fill" style="width:{% widthratio total_van_hire total 100 %}%"></div>{% endif %}
+            </div>
+          </div>
+          <div class="mb-2">
+            <div class="d-flex justify-content-between mb-1" style="font-size:.8rem;">
+              <span>Wages Paid</span><span class="money">£{{ wages_paid|floatformat:2 }}</span>
+            </div>
+            <div class="profit-bar">
+              {% if total %}<div class="cost-bar-fill" style="width:{% widthratio wages_paid total 100 %}%"></div>{% endif %}
+            </div>
+          </div>
+          <div class="mb-2">
+            <div class="d-flex justify-content-between mb-1" style="font-size:.8rem;">
+              <span>Fuel</span><span class="money">£{{ fuel_cost|floatformat:2 }}</span>
+            </div>
+            <div class="profit-bar">
+              {% if total %}<div class="cost-bar-fill" style="width:{% widthratio fuel_cost total 100 %}%"></div>{% endif %}
+            </div>
+          </div>
+          <div class="mb-2">
+            <div class="d-flex justify-content-between mb-1" style="font-size:.8rem;">
+              <span>Maintenance</span><span class="money">£{{ maintenance_cost|floatformat:2 }}</span>
+            </div>
+            <div class="profit-bar">
+              {% if total %}<div class="cost-bar-fill" style="width:{% widthratio maintenance_cost total 100 %}%"></div>{% endif %}
+            </div>
+          </div>
+          <div class="mb-0">
+            <div class="d-flex justify-content-between mb-1" style="font-size:.8rem;">
+              <span>Fines</span><span class="money">£{{ fines_cost|floatformat:2 }}</span>
+            </div>
+            <div class="profit-bar">
+              {% if total %}<div class="cost-bar-fill" style="width:{% widthratio fines_cost total 100 %}%"></div>{% endif %}
+            </div>
+          </div>
+          {% endwith %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-7">
+      <!-- Per-client breakdown -->
+      <div class="section-card mb-3">
+        <div class="sh">Revenue by Client</div>
+        <div class="table-responsive">
+          <table class="table table-sm tbl mb-0">
+            <thead><tr>
+              <th>Client</th><th class="text-end">Jobs</th>
+              <th class="text-end">Invoiced</th><th class="text-end">Van Hire</th><th class="text-end">Net</th>
+            </tr></thead>
+            <tbody>
+            {% for row in per_client %}
+            <tr>
+              <td><span class="badge bg-blue-lt text-blue rounded-pill px-2">{{ row.client__code }}</span>
+                  <span class="text-muted ms-1" style="font-size:.75rem">{{ row.client__name }}</span></td>
+              <td class="text-end">{{ row.count }}</td>
+              <td class="text-end money">£{{ row.invoiced|floatformat:2 }}</td>
+              <td class="text-end money text-danger">£{{ row.van_hire|floatformat:2|default:"0.00" }}</td>
+              <td class="text-end money text-green">£{{ row.invoiced|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-2">No data.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Per-vehicle breakdown -->
+      <div class="section-card">
+        <div class="sh">Revenue by Vehicle</div>
+        <div class="table-responsive">
+          <table class="table table-sm tbl mb-0">
+            <thead><tr>
+              <th>Vehicle</th><th class="text-end">Jobs</th><th class="text-end">Invoiced</th><th class="text-end">Van Hire</th>
+            </tr></thead>
+            <tbody>
+            {% for row in per_vehicle %}
+            <tr>
+              <td>{{ row.vehicle__name }} <span class="text-muted" style="font-size:.75rem">({{ row.vehicle__registration }})</span></td>
+              <td class="text-end">{{ row.count }}</td>
+              <td class="text-end money">£{{ row.invoiced|floatformat:2 }}</td>
+              <td class="text-end money text-danger">£{{ row.van_hire|floatformat:2|default:"0.00" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-2">No data.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

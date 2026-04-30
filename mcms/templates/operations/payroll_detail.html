@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}
+<style>
+.pr-table { font-size:.8rem; }
+.pr-table thead th { font-size:.68rem; text-transform:uppercase; color:#6c757d; border-bottom:2px solid #dee2e6; white-space:nowrap; }
+.pr-table td { vertical-align:middle; }
+.money { font-variant-numeric:tabular-nums; }
+.editable-row { background:#fff; }
+.editable-row.unsaved { background:#fffbeb; }
+.kpi-card { background:#fff; border:1px solid #e6e7e9; border-radius:8px; padding:.8rem 1rem; }
+.kpi-val  { font-size:1.4rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.kpi-lbl  { font-size:.7rem; text-transform:uppercase; color:#6c757d; }
+.badge-open   { background:#dbeafe; color:#1d4ed8; }
+.badge-closed { background:#dcfce7; color:#166534; }
+.jobs-mini { font-size:.73rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-xl py-3">
+
+  <!-- Header -->
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a href="{% url 'operations:payroll_list' %}" class="btn btn-sm btn-outline-secondary"><i class="ti ti-arrow-left me-1"></i>Periods</a>
+    <h2 style="font-size:1rem;font-weight:700;margin:0">{{ title }}</h2>
+    <span class="badge {% if period.status == 'OPEN' %}badge-open{% else %}badge-closed{% endif %} rounded-pill px-2">
+      {{ period.status }}
+    </span>
+    <div class="ms-auto d-flex gap-2 flex-wrap">
+      {% if period.status == 'OPEN' %}
+      <form method="post" action="{% url 'operations:payroll_autofill' period.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-secondary" title="Recalculate days from job records">
+          <i class="ti ti-refresh me-1"></i>Re-sync from Jobs
+        </button>
+      </form>
+      <form method="post" action="{% url 'operations:payroll_close' period.pk %}"
+            onsubmit="return confirm('Close this period? Entries will be locked.')">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-success"><i class="ti ti-lock me-1"></i>Close Period</button>
+      </form>
+      {% else %}
+      <form method="post" action="{% url 'operations:payroll_reopen' period.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-warning"><i class="ti ti-lock-open me-1"></i>Reopen</button>
+      </form>
+      {% endif %}
+      <a href="{% url 'operations:export_payroll_excel' period.pk %}" class="btn btn-sm btn-outline-success">
+        <i class="ti ti-table-export me-1"></i>Export Excel
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-lbl">Gross Wages</div>
+        <div class="kpi-val">£{{ totals.t_gross|floatformat:2|default:"0.00" }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-lbl">Deductions</div>
+        <div class="kpi-val text-danger">£{{ totals.t_ded|floatformat:2|default:"0.00" }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-lbl">Salary Paid</div>
+        <div class="kpi-val text-success">£{{ totals.t_paid|floatformat:2|default:"0.00" }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-lbl">Outstanding</div>
+        {% with bal=totals.t_gross|add:"0" %}
+        <div class="kpi-val text-warning">
+          £{% widthratio 1 1 1 %}
+          {# Computed in context below #}
+        </div>
+        {% endwith %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Payroll table -->
+  <div class="card mb-4">
+    <div class="card-header d-flex align-items-center" style="font-size:.84rem;font-weight:600;">
+      <span><i class="ti ti-users me-1"></i>Driver Entries ({{ entries.count }})</span>
+      {% if period.status == 'OPEN' %}
+      <span class="ms-2 text-muted" style="font-size:.73rem;">— Click Save on each row after editing</span>
+      {% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover pr-table mb-0">
+        <thead><tr>
+          <th style="min-width:130px">Driver</th>
+          <th class="text-center">Days<br>Driver</th>
+          <th class="text-center">Days<br>Sideman</th>
+          <th class="text-center">Days<br>Van</th>
+          <th class="text-end">Gross</th>
+          <th class="text-end">Deductions</th>
+          <th class="text-end">Advance</th>
+          <th class="text-end">Net Payable</th>
+          <th class="text-end">Paid</th>
+          <th>Paid Date</th>
+          <th class="text-end">Balance</th>
+          <th class="text-end">Arrears</th>
+          {% if period.status == 'OPEN' %}<th></th>{% endif %}
+        </tr></thead>
+        <tbody>
+        {% for entry in entries %}
+        <tr class="editable-row" id="row-{{ entry.pk }}">
+          {% if period.status == 'OPEN' %}
+          <form method="post" action="{% url 'operations:payroll_entry_save' period.pk entry.pk %}">
+          {% csrf_token %}
+          {% endif %}
+          <td><strong>{{ entry.driver.full_name }}</strong></td>
+          {% if period.status == 'OPEN' %}
+          <td><input type="number" name="days_as_driver" value="{{ entry.days_as_driver }}" class="form-control form-control-sm text-center" style="width:60px" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><input type="number" name="days_as_sideman" value="{{ entry.days_as_sideman }}" class="form-control form-control-sm text-center" style="width:60px" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><input type="number" name="days_van_booked" value="{{ entry.days_van_booked }}" class="form-control form-control-sm text-center" style="width:60px" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><input type="number" name="gross_wage" value="{{ entry.gross_wage }}" class="form-control form-control-sm money text-end" style="width:90px" step="0.01" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><input type="number" name="deductions" value="{{ entry.deductions }}" class="form-control form-control-sm money text-end" style="width:90px" step="0.01" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><input type="number" name="advance_paid" value="{{ entry.advance_paid }}" class="form-control form-control-sm money text-end" style="width:90px" step="0.01" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td class="text-end money fw-bold">£{{ entry.net_payable|floatformat:2 }}</td>
+          <td><input type="number" name="salary_paid" value="{{ entry.salary_paid }}" class="form-control form-control-sm money text-end" style="width:90px" step="0.01" min="0" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><input type="date" name="payment_date" value="{{ entry.payment_date|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:130px" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td class="text-end money {% if entry.balance > 0 %}text-danger{% else %}text-success{% endif %} fw-bold">£{{ entry.balance|floatformat:2 }}</td>
+          <td><input type="number" name="arrears" value="{{ entry.arrears }}" class="form-control form-control-sm money text-end" style="width:80px" step="0.01" onchange="markUnsaved({{ entry.pk }})"></td>
+          <td><button type="submit" class="btn btn-xs btn-primary py-0 px-2" id="save-{{ entry.pk }}"><i class="ti ti-device-floppy"></i></button></td>
+          {% else %}
+          <td class="text-center">{{ entry.days_as_driver }}</td>
+          <td class="text-center">{{ entry.days_as_sideman }}</td>
+          <td class="text-center">{{ entry.days_van_booked }}</td>
+          <td class="text-end money">£{{ entry.gross_wage|floatformat:2 }}</td>
+          <td class="text-end money text-danger">£{{ entry.deductions|floatformat:2 }}</td>
+          <td class="text-end money">£{{ entry.advance_paid|floatformat:2 }}</td>
+          <td class="text-end money fw-bold">£{{ entry.net_payable|floatformat:2 }}</td>
+          <td class="text-end money text-success">£{{ entry.salary_paid|floatformat:2 }}</td>
+          <td>{{ entry.payment_date|date:"d M Y"|default:"—" }}</td>
+          <td class="text-end money {% if entry.balance > 0 %}text-danger{% else %}text-success{% endif %} fw-bold">£{{ entry.balance|floatformat:2 }}</td>
+          <td class="text-end money">£{{ entry.arrears|floatformat:2 }}</td>
+          {% endif %}
+          {% if period.status == 'OPEN' %}</form>{% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="13" class="text-center text-muted py-3">No entries. Click "Re-sync from Jobs" to auto-fill.</td></tr>
+        {% endfor %}
+        </tbody>
+        {% if entries %}
+        <tfoot class="table-light fw-bold" style="font-size:.8rem;">
+          <tr>
+            <td>TOTAL</td>
+            <td></td><td></td><td></td>
+            <td class="text-end money">£{{ totals.t_gross|floatformat:2|default:"0.00" }}</td>
+            <td class="text-end money text-danger">£{{ totals.t_ded|floatformat:2|default:"0.00" }}</td>
+            <td class="text-end money">£{{ totals.t_adv|floatformat:2|default:"0.00" }}</td>
+            <td></td>
+            <td class="text-end money text-success">£{{ totals.t_paid|floatformat:2|default:"0.00" }}</td>
+            <td></td><td></td>
+            <td class="text-end money">£{{ totals.t_arr|floatformat:2|default:"0.00" }}</td>
+            {% if period.status == 'OPEN' %}<td></td>{% endif %}
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+  <!-- Jobs in this period (reference) -->
+  <div class="card">
+    <div class="card-header" style="font-size:.82rem;font-weight:600;">
+      <i class="ti ti-clipboard-list me-1"></i>Jobs in this Period ({{ jobs_in_period.count }})
+      <span class="text-muted ms-2" style="font-size:.73rem;">{{ period.start_date|date:"d M" }} – {{ period.end_date|date:"d M Y" }}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover jobs-mini mb-0">
+        <thead><tr><th>Date</th><th>Client</th><th>Vehicle</th><th>Driver</th><th>Sideman</th><th class="text-end">Invoice</th><th class="text-end">Van Hire</th></tr></thead>
+        <tbody>
+        {% for j in jobs_in_period %}
+        <tr>
+          <td>{{ j.date|date:"d M" }}</td>
+          <td><span class="badge bg-blue-lt text-blue rounded-pill px-1">{{ j.client.code }}</span></td>
+          <td>{{ j.vehicle.registration }}</td>
+          <td>{{ j.display_driver }}</td>
+          <td class="text-muted">{{ j.display_sideman }}</td>
+          <td class="text-end money">£{{ j.invoice_amount|floatformat:0 }}</td>
+          <td class="text-end money {% if j.van_hire_cost %}text-danger{% else %}text-muted{% endif %}">
+            {% if j.van_hire_cost %}£{{ j.van_hire_cost|floatformat:0 }}{% else %}—{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-2">No completed jobs in this period.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function markUnsaved(pk) {
+  const row = document.getElementById('row-' + pk);
+  if (row) row.classList.add('unsaved');
+}
+</script>
+{% endblock %}

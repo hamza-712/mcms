@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ customer.name }} — MCMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">{{ customer.name }}</h2>
+    <div>
+        <a href="{% url 'customers:edit' customer.pk %}" class="btn btn-primary">Edit</a>
+        <a href="{% url 'customers:consignee-create' %}?customer={{ customer.pk }}" class="btn btn-secondary">+ Consignee</a>
+        <a href="{% url 'customers:list' %}" class="btn btn-secondary">&larr; Back</a>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="card">
+        <div class="form-section-title">Contact</div>
+        <table class="detail-table">
+            <tr><td>Mobile</td><td>{{ customer.mobile|default:"—" }}</td></tr>
+            <tr><td>Home Tel.</td><td>{{ customer.home_tel|default:"—" }}</td></tr>
+            <tr><td>Email</td><td>{{ customer.email|default:"—" }}</td></tr>
+            <tr><td>Balance</td><td class="{% if customer.balance > 0 %}text-red{% endif %}">£{{ customer.balance }}</td></tr>
+            <tr><td>Last Transaction</td><td>{{ customer.last_transaction|date:"d/m/Y"|default:"—" }}</td></tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <div class="form-section-title">Address</div>
+        <table class="detail-table">
+            <tr><td>House No.</td><td>{{ customer.house_no|default:"—" }}</td></tr>
+            <tr><td>Street</td><td>{{ customer.street_name|default:"—" }}</td></tr>
+            <tr><td>Town</td><td>{{ customer.town|default:"—" }}</td></tr>
+            <tr><td>Post Code</td><td>{{ customer.postcode|default:"—" }}</td></tr>
+            <tr><td>Country</td><td>{{ customer.country }}</td></tr>
+        </table>
+    </div>
+</div>
+
+{% if consignees %}
+<div class="card">
+    <div class="form-section-title">Consignees (Pakistan Receivers)</div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th><th>Destination</th><th>State</th>
+                <th>District</th><th>Mobile</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in consignees %}
+            <tr>
+                <td>{{ c.name }}</td>
+                <td>{{ c.destination }}</td>
+                <td>{{ c.state|default:"—" }}</td>
+                <td>{{ c.district|default:"—" }}</td>
+                <td>{{ c.mobile|default:"—" }}</td>
+                <td><a href="{% url 'customers:consignee-edit' c.pk %}" class="btn-link">Edit</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if invoices %}
+<div class="card">
+    <div class="form-section-title">Recent Invoices</div>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Inv. No.</th><th>Date</th><th>By</th><th>Consignee</th>
+                <th>Kgs</th><th>Amount</th><th>Paid</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in invoices %}
+            <tr>
+                <td><a href="{% url 'invoices:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
+                <td>{{ inv.invoice_date|date:"d/m/Y" }}</td>
+                <td><span class="badge badge-{{ inv.parcel_by|lower }}">{{ inv.parcel_by }}</span></td>
+                <td>{{ inv.consignee.name }}</td>
+                <td>{{ inv.total_kgs|floatformat:2 }}</td>
+                <td>£{{ inv.total_amount|floatformat:2 }}</td>
+                <td>{% if inv.paid_by == 'NOT_PAID' %}<span class="badge badge-unpaid">NOT PAID</span>{% else %}<span class="badge badge-paid">{{ inv.get_paid_by_display }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

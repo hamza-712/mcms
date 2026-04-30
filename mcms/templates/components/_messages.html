@@ -1,0 +1,15 @@
+{% if messages %}
+<div class="mb-3">
+  {% for message in messages %}
+  <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags %}{{ message.tags }}{% else %}info{% endif %} alert-dismissible" role="alert">
+    <div class="d-flex">
+      <div>
+        <i class="ti ti-{% if message.tags == 'success' %}circle-check{% elif message.tags == 'error' or message.tags == 'danger' %}alert-circle{% elif message.tags == 'warning' %}alert-triangle{% else %}info-circle{% endif %} me-2"></i>
+      </div>
+      <div>{{ message }}</div>
+    </div>
+    <a class="btn-close" data-bs-dismiss="alert" aria-label="close"></a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
