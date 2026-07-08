@@ -144,14 +144,16 @@ services:
   nginx:
     image: nginx:alpine
     container_name: mcms_nginx
+    # Host binding is configurable. Locally this is "80" (http://localhost).
+    # On the Cloudflare-tunnel server, set NGINX_HTTP_BIND=127.0.0.1:8080 in .env
+    # so it does NOT clash with other services on host 80/443 — cloudflared
+    # reaches nginx over the internal network (nginx:80), not via this mapping.
     ports:
-      - "80:80"
-      - "443:443"
+      - "${NGINX_HTTP_BIND:-80}:80"
     volumes:
       - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
       - static_volume:/app/static:ro
       - media_volume:/app/media:ro
-      - ./docker/ssl:/etc/nginx/ssl:ro
     depends_on:
       - web
     networks:
