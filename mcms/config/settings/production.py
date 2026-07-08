@@ -9,7 +9,8 @@ from .base import *
 # Security settings - hardened for production
 DEBUG = False
 SECRET_KEY = os.getenv('SECRET_KEY', 'change-me-in-production')
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = [host.strip() for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if host.strip()]
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
 
 # Database - PostgreSQL required in production
 DATABASES = {
@@ -26,10 +27,19 @@ DATABASES = {
 }
 
 # Security headers
-SECURE_SSL_REDIRECT = True
-SECURE_HSTS_SECONDS = 31536000  # 1 year
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
+# TLS is terminated at nginx; this header lets Django know the original
+# request was HTTPS so it does not trigger an infinite redirect loop and so
+# that secure cookies are sent. nginx must set: proxy_set_header X-Forwarded-Proto https
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True') == 'True'
+
+# HSTS defaults OFF. With a self-signed cert (or access by bare IP on a LAN)
+# a long HSTS policy can lock browsers out if the cert changes, and browsers
+# ignore HSTS for IP hosts anyway. Raise this once a real CA-signed cert with
+# a stable hostname is in place (e.g. 31536000 for 1 year).
+SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+SECURE_HSTS_PRELOAD = False
 X_FRAME_OPTIONS = 'DENY'
 SECURE_CONTENT_SECURITY_POLICY = {
     'default-src': ("'self'",),
@@ -42,7 +52,7 @@ SECURE_CONTENT_SECURITY_POLICY = {
 }
 
 # CORS - restrict to specific origins
-CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if os.getenv('CORS_ALLOWED_ORIGINS') else []
+CORS_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if origin.strip()]
 CORS_ALLOW_CREDENTIALS = True
 
 # Session security - hardened for production

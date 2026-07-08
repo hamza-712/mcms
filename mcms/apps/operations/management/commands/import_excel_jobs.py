@@ -18,20 +18,16 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 
-# Map company name in sheet → Client code we'll create
-# Update these to match the company names in your Excel file
+# Map company name in sheet ("Company Name" column) → (Client code, Client name)
+# These match the companies found in DX & Meezan Accounts.xlsx > "Van Report ".
 CLIENT_MAP = {
-    'Client A': ('CLIENT-A', 'Client A Deliveries'),
-    'Client B': ('CLIENT-B', 'Client B Internal'),
+    'Express': ('EXPRESS', 'Express'),
+    'Meezan': ('MEEZAN', 'Meezan'),
 }
 
-# Van registration → vehicle name fragment (best-guess for matching)
-# Add your vehicle registrations here
-VAN_REG_MAP = {
-    'AB13XYZ': 'AB13XYZ',
-    'CD22XYZ': 'CD22XYZ',
-    'EF15XYZ': 'EF15XYZ',
-}
+# NOTE: vehicle matching is done dynamically from the DB / created on the fly
+# (see _run_import); this map is not used and kept only for reference.
+VAN_REG_MAP = {}
 
 
 class Command(BaseCommand):
@@ -95,38 +91,25 @@ class Command(BaseCommand):
             )
 
         # ── Step 2: Create contracts ───────────────────────────────────────
+        # One default rate card per client. Historical jobs imported below carry
+        # their own invoice/van-payment amounts straight from the sheet, so these
+        # rates only seed *future* manual job entry — set the real figures in the UI.
         contracts = {}
         for sheet_name, client in clients.items():
-            if sheet_name == 'Client A':
-                contract, created = ClientContract.objects.get_or_create(
-                    client=client,
-                    label='Client A Standard Rate',
-                    defaults={
-                        'start_date': date(2024, 8, 16),
-                        'is_active': True,
-                        'service_rate': Decimal('220.00'),
-                        'service_vat_rate': Decimal('20.00'),
-                        'van_hire_rate': Decimal('90.00'),
-                        'van_hire_vat_rate': Decimal('20.00'),
-                        'driver_day_rate': Decimal('80.00'),
-                        'sideman_day_rate': Decimal('50.00'),
-                    }
-                )
-            else:
-                contract, created = ClientContract.objects.get_or_create(
-                    client=client,
-                    label='Client B Standard Rate',
-                    defaults={
-                        'start_date': date(2024, 8, 16),
-                        'is_active': True,
-                        'service_rate': Decimal('100.00'),
-                        'service_vat_rate': Decimal('0.00'),
-                        'van_hire_rate': Decimal('0.00'),
-                        'van_hire_vat_rate': Decimal('0.00'),
-                        'driver_day_rate': Decimal('80.00'),
-                        'sideman_day_rate': Decimal('50.00'),
-                    }
-                )
+            contract, created = ClientContract.objects.get_or_create(
+                client=client,
+                label=f'{client.name} Standard Rate',
+                defaults={
+                    'start_date': date(2024, 8, 16),
+                    'is_active': True,
+                    'service_rate': Decimal('0.00'),
+                    'service_vat_rate': Decimal('20.00'),
+                    'van_hire_rate': Decimal('0.00'),
+                    'van_hire_vat_rate': Decimal('20.00'),
+                    'driver_day_rate': Decimal('0.00'),
+                    'sideman_day_rate': Decimal('0.00'),
+                }
+            )
             contracts[sheet_name] = contract
             self.stdout.write(
                 f'{"Created" if created else "Found"} contract: {contract.label}'

@@ -6,10 +6,21 @@ Overrides base settings for local development environment.
 import os
 from .base import *
 
+
+def _parse_env_list(value, default=None):
+    if value is None:
+        return default or []
+    return [item.strip() for item in value.split(',') if item.strip()]
+
+
 # Security settings - relaxed for development
 DEBUG = True
 SECRET_KEY = 'django-insecure-dev-key-change-in-production'
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = _parse_env_list(os.getenv('ALLOWED_HOSTS'), ['localhost', '127.0.0.1', '0.0.0.0'])
+CSRF_TRUSTED_ORIGINS = _parse_env_list(
+    os.getenv('CSRF_TRUSTED_ORIGINS'),
+    ['http://localhost:8000', 'http://127.0.0.1:8000']
+)
 
 # Database - use PostgreSQL if DATABASE_URL is set, else SQLite
 if os.getenv('DATABASE_URL'):
@@ -25,13 +36,12 @@ else:
         }
     }
 
-# CORS - allow all for development
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:3000',
-    'http://localhost:8000',
-    'http://127.0.0.1:3000',
-    'http://127.0.0.1:8000',
-]
+# CORS - allow configured origins for development
+CORS_ALLOWED_ORIGINS = _parse_env_list(
+    os.getenv('CORS_ALLOWED_ORIGINS'),
+    ['http://localhost:3000', 'http://localhost:8000', 'http://127.0.0.1:3000', 'http://127.0.0.1:8000']
+)
+CORS_ALLOW_CREDENTIALS = True
 
 # Email backend for development
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
