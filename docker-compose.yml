@@ -9,8 +9,10 @@ services:
       POSTGRES_INITDB_ARGS: "--encoding=UTF8"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    # Not published to the host — reached internally as db:5432 by web/celery.
+    # (Avoids clashing with any host Postgres and doesn't expose the DB publicly.)
+    expose:
+      - "5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mcms_user -d mcms_db"]
       interval: 10s
@@ -22,8 +24,9 @@ services:
   redis:
     image: redis:7-alpine
     container_name: mcms_redis
-    ports:
-      - "6379:6379"
+    # Internal-only (reached as redis:6379); not published to the host.
+    expose:
+      - "6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
