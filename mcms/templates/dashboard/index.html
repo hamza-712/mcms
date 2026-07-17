@@ -144,4 +144,46 @@
   {% endif %}
 </div>
 
+<div class="card mt-3">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-file-invoice me-2 text-green"></i>Recent Custom Invoices</h3>
+    <div class="card-options">
+      <a href="{% url 'invoices:custom_list' %}" class="btn btn-sm btn-ghost-secondary">View All</a>
+    </div>
+  </div>
+  {% if recent_custom_invoices %}
+  <div class="table-responsive">
+    <table class="table table-vcenter table-hover card-table">
+      <thead>
+        <tr>
+          <th>Inv. No.</th>
+          <th>Date</th>
+          <th>From</th>
+          <th>To</th>
+          <th class="text-end">Total</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for inv in recent_custom_invoices %}
+      <tr>
+        <td><a href="{% url 'invoices:custom_detail' inv.pk %}" class="fw-bold">{{ inv.invoice_number }}</a></td>
+        <td class="text-muted">{{ inv.invoice_date|date:"d/m/Y" }}</td>
+        <td class="fw-medium">{{ inv.from_company_name }}</td>
+        <td class="text-muted">{{ inv.to_company_name }}</td>
+        <td class="text-end fw-bold">£{{ inv.grand_total|floatformat:2 }}</td>
+        <td><span class="badge bg-secondary-lt">{{ inv.get_status_display }}</span></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-center py-4">
+    <p class="text-muted mb-2">No custom invoices yet.</p>
+    <a href="{% url 'invoices:custom_create' %}" class="btn btn-primary btn-sm"><i class="ti ti-plus me-1"></i>Create Custom Invoice</a>
+  </div>
+  {% endif %}
+</div>
+
 {% endblock %}

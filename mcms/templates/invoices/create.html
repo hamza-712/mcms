@@ -152,8 +152,10 @@ function saveCons() {
 }
 
 function getCsrf(){
-  const c=document.cookie.split('; ').find(r=>r.startsWith('csrftoken='));
-  return c?decodeURIComponent(c.split('=')[1]):'';
+  // Read from the rendered {% csrf_token %} hidden input, not the cookie:
+  // production sets CSRF_COOKIE_HTTPONLY=True, so JS cannot read the cookie.
+  const el=document.querySelector('[name=csrfmiddlewaretoken]');
+  return el?el.value:'';
 }
 
 document.addEventListener('DOMContentLoaded',()=>{
